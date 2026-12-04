@@ -1,6 +1,5 @@
 package com.amalitech.training.dua.domain;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -8,12 +7,12 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class TallyResult {
 
-    private final Map<String, Long> totals = new HashMap<>();
+    private final Map<String, Long> totals = new ConcurrentHashMap<>();
     private long overweightContainers = 0;
     private final Set<String> warnings = ConcurrentHashMap.newKeySet();
 
     public void addWeight(String vessel, long kg) {
-        totals.put(vessel, totals.getOrDefault(vessel, 0L) + kg);
+        totals.merge(vessel, kg, Long::sum);
     }
 
     public void countOverweight() {
