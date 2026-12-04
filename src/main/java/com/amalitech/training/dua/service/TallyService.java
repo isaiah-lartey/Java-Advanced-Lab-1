@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -19,9 +20,17 @@ import java.util.concurrent.TimeoutException;
 public class TallyService {
 
     private final ManifestRepository repository;
+    private final long timeout;
+    private final TimeUnit timeoutUnit;
 
     public TallyService(ManifestRepository repository) {
+        this(repository, TallyConfig.TIMEOUT_MINUTES, TimeUnit.MINUTES);
+    }
+
+    TallyService(ManifestRepository repository, long timeout, TimeUnit timeoutUnit) {
         this.repository = repository;
+        this.timeout = timeout;
+        this.timeoutUnit = timeoutUnit;
     }
 
     public TallyResult tally(int threads)
@@ -46,9 +55,9 @@ public class TallyService {
             }
             pool.shutdown();
 
-            if (!pool.awaitTermination(TallyConfig.TIMEOUT_MINUTES, TimeUnit.MINUTES)) {
+            if (!pool.awaitTermination(timeout, timeoutUnit)) {
                 throw new TimeoutException("Tally workers did not finish within "
-                        + TallyConfig.TIMEOUT_MINUTES + " minutes");
+                        + timeout + " " + timeoutUnit.toString().toLowerCase(Locale.ROOT));
             }
 
             for (Future<?> future : futures) {

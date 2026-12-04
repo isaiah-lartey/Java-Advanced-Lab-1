@@ -1,0 +1,194 @@
+package com.amalitech.training.dua.service;
+
+import com.amalitech.training.dua.domain.TallyResult;
+import com.amalitech.training.dua.exception.MalformedManifestException;
+import com.amalitech.training.dua.exception.NoManifestsFoundException;
+import com.amalitech.training.dua.repository.FileManifestRepository;
+import com.amalitech.training.dua.repository.ManifestRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class TallyServiceTest {
+
+    @TempDir
+    Path tempDir;
+
+    @BeforeEach
+    void resetReaderCounts() {
+        FileManifestRepository.resetReaderCounts();
+    }
+
+    @Test
+    void rejectsThreadCountsBelowOne() {
+        ManifestRepository repository = new ManifestRepository() {
+            @Override
+            public List<Path> listManifests() {
+                throw new AssertionError("Repository should not be accessed");
+            }
+
+            @Override
+            public void readLines(Path manifest, Consumer<String> lineConsumer) {
+                throw new AssertionError("Repository should not be accessed");
+            }
+        };
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> new TallyService(repository).tally(0));
+        assertEquals("Thread count must be at least 1", exception.getMessage());
+    }
+
+    @Test
+    void reportsWhenWorkersDoNotFinishBeforeTheTimeout() {
+        CountDownLatch workerBlocker = new CountDownLatch(1);
+        ManifestRepository repository = new ManifestRepository() {
+            @Override
+            public List<Path> listManifests() {
+                return List.of(Path.of("blocked.log"));
+            }
+
+            @Override
+            public void readLines(Path manifest, Consumer<String> lineConsumer) {
+                try {
+                    workerBlocker.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        };
+
+        TimeoutException exception = assertThrows(
+                TimeoutException.class,
+                () -> new TallyService(repository, 0, TimeUnit.MILLISECONDS).tally(1));
+        assertTrue(exception.getMessage().contains("0 milliseconds"));
+    }
+
+    @Test
+    void rejectsAnEmptyManifestDirectory() {
+        NoManifestsFoundException exception = assertThrows(
+                NoManifestsFoundException.class,
+                () -> new TallyService(new FileManifestRepository(tempDir)).tally(1));
+        assertEquals("No manifest files found", exception.getMessage());
+    }
+
+    @Test
+    void reportsAMissingManifestDirectory() {
+        Path missingDirectory = tempDir.resolve("missing");
+
+        assertThrows(IOException.class,
+                () -> new TallyService(new FileManifestRepository(missingDirectory)).tally(1));
+    }
+
+    @Test
+    void propagatesReadFailuresThroughFutureGet() {
+        Path manifest = Path.of("unreadable.log");
+        ManifestRepository repository = new ManifestRepository() {
+            @Override
+            public List<Path> listManifests() {
+                return List.of(manifest);
+            }
+
+            @Override
+            public void readLines(Path path, Consumer<String> lineConsumer) throws IOException {
+                throw new IOException("read failed");
+            }
+        };
+
+        ExecutionException exception = assertThrows(
+                ExecutionException.class,
+                () -> new TallyService(repository).tally(1));
+
+        UncheckedIOException cause = assertInstanceOf(UncheckedIOException.class, exception.getCause());
+        assertTrue(cause.getMessage().contains(manifest.toString()));
+        assertEquals("read failed", cause.getCause().getMessage());
+    }
+
+    @Test
+    void propagatesMalformedRowsWithFileAndLineThroughFutureGet() throws IOException {
+        Path manifest = tempDir.resolve("bad.log");
+        Files.writeString(manifest, "VESSEL_1,CONT_1,DOMESTIC,25000\nVESSEL_1,CONT_2,UNKNOWN,10\n");
+
+        ExecutionException exception = assertThrows(
+                ExecutionException.class,
+                () -> new TallyService(new FileManifestRepository(tempDir)).tally(1));
+
+        MalformedManifestException cause = assertInstanceOf(
+                MalformedManifestException.class, exception.getCause());
+        assertTrue(cause.getMessage().contains(manifest + ":2"));
+    }
+
+    @Test
+    void flagsOnlyWeightsAboveEachConsignmentLimit() throws Exception {
+        Path manifest = tempDir.resolve("limits.log");
+        Files.writeString(manifest, """
+                VESSEL_1,DOMESTIC_LIMIT,DOMESTIC,28000
+                VESSEL_1,DOMESTIC_OVER,DOMESTIC,28001
+                VESSEL_1,EXPORT_LIMIT,EXPORT,26000
+                VESSEL_1,EXPORT_OVER,EXPORT,26001
+                """);
+
+        TallyResult result = new TallyService(new FileManifestRepository(tempDir)).tally(2);
+
+        assertEquals(108_002, result.grandTotal());
+        assertEquals(2, result.overweightContainers());
+        assertEquals(2, result.warningCount());
+        assertEquals(
+                Set.of(
+                        "Overweight: DOMESTIC_OVER on VESSEL_1, 28001 kg (domestic limit 28000)",
+                        "Overweight: EXPORT_OVER on VESSEL_1, 26001 kg (export limit 26000)"),
+                Set.copyOf(result.firstWarnings(5)));
+    }
+
+    @Test
+    void aggregatesSharedTotalsCountersAndFlagsAcrossConcurrentManifests() throws Exception {
+        int manifestCount = 64;
+        int recordsPerManifest = 50;
+        int totalRecords = manifestCount * recordsPerManifest;
+
+        for (int fileIndex = 0; fileIndex < manifestCount; fileIndex++) {
+            StringBuilder contents = new StringBuilder();
+            for (int recordIndex = 0; recordIndex < recordsPerManifest; recordIndex++) {
+                boolean domestic = (fileIndex + recordIndex) % 2 == 0;
+                long weight = domestic ? 28_001 : 26_001;
+                String type = domestic ? "DOMESTIC" : "EXPORT";
+                contents.append("VESSEL_SHARED,CONT_")
+                        .append(fileIndex).append('_').append(recordIndex).append(',')
+                        .append(type).append(',').append(weight).append('\n');
+            }
+            Files.writeString(tempDir.resolve("manifest_" + fileIndex + ".log"), contents);
+        }
+
+        TallyResult result = new TallyService(new FileManifestRepository(tempDir)).tally(12);
+
+        long expectedGrandTotal = 0;
+        for (int index = 0; index < totalRecords; index++) {
+            expectedGrandTotal += index % 2 == 0 ? 28_001 : 26_001;
+        }
+        assertEquals(1, result.vesselCount());
+        assertEquals(expectedGrandTotal, result.grandTotal());
+        assertEquals(totalRecords, result.overweightContainers());
+        assertEquals(totalRecords, result.warningCount());
+        assertTrue(result.firstWarnings(totalRecords)
+                .contains("Overweight: CONT_0_0 on VESSEL_SHARED, 28001 kg (domestic limit 28000)"));
+        assertEquals(manifestCount, FileManifestRepository.readersOpened());
+        assertEquals(manifestCount, FileManifestRepository.readersClosed());
+    }
+}
