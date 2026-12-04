@@ -2,6 +2,8 @@ package com.amalitech.training.dua.report;
 
 import com.amalitech.training.dua.domain.TallyResult;
 
+import java.io.PrintStream;
+
 // The only class that prints the report, in exactly the format the clerks know.
 public final class TallyReport {
 
@@ -9,10 +11,14 @@ public final class TallyReport {
     }
 
     public static void print(TallyResult result) {
-        System.out.println(
+        print(result, System.out);
+    }
+
+    static void print(TallyResult result, PrintStream output) {
+        output.println(
                 result.vesselCount() + " vessels loaded, " + result.grandTotal() + " kg in total.");
-        System.out.println(
+        output.println(
                 result.overweightContainers() + " containers over their legal limit, for example:");
-        result.firstWarnings(5).forEach(warning -> System.out.println("  " + warning));
+        result.firstFlags(5).forEach(flag -> output.println("  " + flag));
     }
 }

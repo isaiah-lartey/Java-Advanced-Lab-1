@@ -10,7 +10,7 @@ public final class TallyConfig {
     public static final int DEFAULT_THREADS = 8;
     public static final int DEFAULT_STRESS_RUNS = 200;
     public static final int DEFAULT_STRESS_THREADS = 16;
-    public static final long TIMEOUT_MINUTES = 1;
+    public static final long TIMEOUT_MINUTES = Long.getLong("dua.timeout.minutes", 1L);
 
     private TallyConfig() {
     }

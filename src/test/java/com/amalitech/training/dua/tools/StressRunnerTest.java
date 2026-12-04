@@ -76,7 +76,7 @@ class StressRunnerTest {
                 1,
                 1,
                 Map.of("VESSEL_1", 28_001L),
-                Set.of("incorrect warning text")));
+                Set.of("incorrect flag text")));
         ByteArrayOutputStream output = new ByteArrayOutputStream();
 
         assertThrows(TallyIncompleteException.class,
@@ -84,7 +84,7 @@ class StressRunnerTest {
 
         String report = output.toString(StandardCharsets.UTF_8);
         assertTrue(report.contains("flag messages differ"));
-        assertTrue(report.contains("missing [incorrect warning text]"));
+        assertTrue(report.contains("missing [incorrect flag text]"));
         assertTrue(report.contains("unexpected [Overweight: CONT_1"));
     }
 

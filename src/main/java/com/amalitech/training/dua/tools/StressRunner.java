@@ -15,9 +15,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 
 // Development tool: repeatedly compares concurrent tallies with the generated answer key.
 public final class StressRunner {
@@ -117,8 +117,8 @@ public final class StressRunner {
             differences.add("overweight containers " + actual.overweightContainers()
                     + " (expected " + expected.overweightContainers() + ")");
         }
-        if (actual.warningCount() != expected.overweightFlags()) {
-            differences.add("overweight flags " + actual.warningCount()
+        if (actual.flagCount() != expected.overweightFlags()) {
+            differences.add("overweight flags " + actual.flagCount()
                     + " (expected " + expected.overweightFlags() + ")");
         }
 
@@ -128,10 +128,10 @@ public final class StressRunner {
                     expected.vesselTotals(), actualVesselTotals));
         }
 
-        Set<String> actualWarnings = actual.warningMessages();
-        if (!actualWarnings.equals(expected.warningMessages())) {
-            differences.add("flag messages differ: " + describeWarningDifferences(
-                    expected.warningMessages(), actualWarnings));
+        Set<String> actualFlagMessages = actual.flagMessages();
+        if (!actualFlagMessages.equals(expected.flagMessages())) {
+            differences.add("flag messages differ: " + describeFlagDifferences(
+                    expected.flagMessages(), actualFlagMessages));
         }
         return String.join("; ", differences);
     }
@@ -150,13 +150,13 @@ public final class StressRunner {
         return examples.toString();
     }
 
-    private static String describeWarningDifferences(
-            Set<String> expectedWarnings,
-            Set<String> actualWarnings) {
-        Set<String> missing = new TreeSet<>(expectedWarnings);
-        missing.removeAll(actualWarnings);
-        Set<String> unexpected = new TreeSet<>(actualWarnings);
-        unexpected.removeAll(expectedWarnings);
+    private static String describeFlagDifferences(
+            Set<String> expectedFlags,
+            Set<String> actualFlags) {
+        Set<String> missing = new TreeSet<>(expectedFlags);
+        missing.removeAll(actualFlags);
+        Set<String> unexpected = new TreeSet<>(actualFlags);
+        unexpected.removeAll(expectedFlags);
         return "missing " + preview(missing) + ", unexpected " + preview(unexpected);
     }
 

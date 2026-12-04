@@ -46,11 +46,11 @@ public final class ManifestLineParser {
                     "Invalid weight: " + parts[3], e);
         }
 
-        if (weightKg <= 0) {
-            throw new MalformedManifestException(file, lineNumber,
-                    "Weight must be greater than zero: " + weightKg);
+        try {
+            return new ManifestRecord(parts[0], parts[1], type, weightKg);
+        } catch (IllegalArgumentException exception) {
+            throw new MalformedManifestException(
+                    file, lineNumber, exception.getMessage(), exception);
         }
-
-        return new ManifestRecord(parts[0], parts[1], type, weightKg);
     }
 }

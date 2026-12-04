@@ -6,4 +6,6 @@ public sealed interface ConsignmentType permits DomesticConsignment, ExportConsi
     long limitKg();
 
     String limitLabel();
+
+    boolean isOverweight(long weightKg);
 }

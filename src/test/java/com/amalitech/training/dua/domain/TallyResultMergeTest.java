@@ -22,9 +22,9 @@ class TallyResultMergeTest {
 
         assertEquals(60_000, result.grandTotal());
         assertEquals(2, result.overweightContainers());
-        assertEquals(1, result.warningCount());
+        assertEquals(1, result.flagCount());
         assertEquals(
                 List.of("Overweight: CONT_1 on VESSEL_1, 30000 kg (domestic limit 28000)"),
-                result.firstWarnings(5));
+                result.firstFlags(5));
     }
 }

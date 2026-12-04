@@ -2,6 +2,7 @@ package com.amalitech.training.dua.domain;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -10,12 +11,13 @@ public final class TallyResult {
 
     private final Map<String, Long> totals = new HashMap<>();
     private long overweightContainers;
-    private final Map<String, OverweightFlag> flagsByMessage = new LinkedHashMap<>();
+    private final Set<String> flagMessages = new LinkedHashSet<>();
 
+    // Long.MAX_VALUE is about 9.2e18 kg, far beyond a port's real cargo volume.
     public void merge(ManifestTally tally) {
         tally.weightByVessel().forEach((vessel, kg) -> totals.merge(vessel, kg, Long::sum));
         overweightContainers += tally.overweightContainers();
-        tally.flags().forEach(flag -> flagsByMessage.putIfAbsent(flag.message(), flag));
+        tally.flags().forEach(flag -> flagMessages.add(flag.message()));
     }
 
     public int vesselCount() {
@@ -38,15 +40,15 @@ public final class TallyResult {
         return overweightContainers;
     }
 
-    public int warningCount() {
-        return flagsByMessage.size();
+    public int flagCount() {
+        return flagMessages.size();
     }
 
-    public Set<String> warningMessages() {
-        return Set.copyOf(flagsByMessage.keySet());
+    public Set<String> flagMessages() {
+        return Set.copyOf(flagMessages);
     }
 
-    public List<String> firstWarnings(int limit) {
-        return flagsByMessage.keySet().stream().limit(limit).toList();
+    public List<String> firstFlags(int limit) {
+        return flagMessages.stream().limit(limit).toList();
     }
 }

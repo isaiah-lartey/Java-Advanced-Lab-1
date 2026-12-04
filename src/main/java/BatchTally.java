@@ -23,10 +23,22 @@ public class BatchTally {
 
     private static void exitWithError(Exception exception) {
         System.err.println("Error: " + exception.getMessage());
+        printCauseChain(exception.getCause());
         if (exception instanceof TallyIncompleteException incomplete) {
             incomplete.failures().forEach(failure ->
-                    System.err.println("  " + failure.getMessage()));
+                    printFailure(failure));
         }
         System.exit(1);
+    }
+
+    private static void printFailure(Throwable failure) {
+        System.err.println("  worker failure: " + failure);
+        printCauseChain(failure.getCause());
+    }
+
+    private static void printCauseChain(Throwable cause) {
+        for (Throwable current = cause; current != null; current = current.getCause()) {
+            System.err.println("  caused by: " + current);
+        }
     }
 }

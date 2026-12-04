@@ -29,16 +29,11 @@ public final class CommandLine {
                             : TallyConfig.DEFAULT_STRESS_RUNS,
                     args.length > 2 ? parsePositiveInteger(args[2], "Thread count")
                             : TallyConfig.DEFAULT_STRESS_THREADS);
-            case RUN -> {
-                FileManifestRepository repository =
-                        new FileManifestRepository(TallyConfig.DATA_DIR);
-                TallyService service = new TallyService(repository);
-                TallyReport.print(service.tally(TallyConfig.DEFAULT_THREADS));
-            }
+            case RUN -> runTally();
         }
     }
 
-    private static int parsePositiveInteger(String value, String argumentName) {
+    static int parsePositiveInteger(String value, String argumentName) {
         int parsedValue;
         try {
             parsedValue = Integer.parseInt(value);
@@ -50,5 +45,12 @@ public final class CommandLine {
             throw new IllegalArgumentException(argumentName + " must be at least 1");
         }
         return parsedValue;
+    }
+
+    private static void runTally()
+            throws IOException, InterruptedException, TimeoutException, TallyIncompleteException {
+        FileManifestRepository repository = new FileManifestRepository(TallyConfig.DATA_DIR);
+        TallyService service = new TallyService(repository);
+        TallyReport.print(service.tally(TallyConfig.DEFAULT_THREADS));
     }
 }

@@ -17,12 +17,12 @@ public record ExpectedAnswer(
         long overweightContainers,
         int overweightFlags,
         Map<String, Long> vesselTotals,
-        Set<String> warningMessages) {
+        Set<String> flagMessages) {
 
     public ExpectedAnswer {
         vesselTotals = Map.copyOf(vesselTotals);
-        warningMessages = Set.copyOf(warningMessages);
-        if (overweightFlags != warningMessages.size()) {
+        flagMessages = Set.copyOf(flagMessages);
+        if (overweightFlags != flagMessages.size()) {
             throw new IllegalArgumentException(
                     "Expected flag count does not match expected flag messages");
         }
@@ -44,17 +44,17 @@ public record ExpectedAnswer(
             long overweightContainers = Long.parseLong(summary[1]);
             int overweightFlags = Integer.parseInt(summary[2]);
             Map<String, Long> vesselTotals = new HashMap<>();
-            Set<String> warningMessages = new HashSet<>();
+            Set<String> flagMessages = new HashSet<>();
 
             for (int index = 1; index < lines.size(); index++) {
-                readDetailLine(lines.get(index), index + 1, file, vesselTotals, warningMessages);
+                readDetailLine(lines.get(index), index + 1, file, vesselTotals, flagMessages);
             }
 
             if (vesselTotals.isEmpty()) {
                 throw new IOException(
                         "Expected answer has no vessel totals; run generate: " + file);
             }
-            if (warningMessages.size() != overweightFlags) {
+            if (flagMessages.size() != overweightFlags) {
                 throw new IOException(
                         "Expected answer flag count does not match its messages: " + file);
             }
@@ -68,7 +68,7 @@ public record ExpectedAnswer(
                     overweightContainers,
                     overweightFlags,
                     vesselTotals,
-                    warningMessages);
+                    flagMessages);
         } catch (NumberFormatException exception) {
             throw new IOException(
                     "Invalid numeric value in expected answer file: " + file, exception);
@@ -91,7 +91,7 @@ public record ExpectedAnswer(
                         .append(',')
                         .append(entry.getValue())
                         .append('\n'));
-        warningMessages.stream()
+        flagMessages.stream()
                 .sorted()
                 .forEach(message -> content.append("F,")
                         .append(encode(message))
@@ -105,7 +105,7 @@ public record ExpectedAnswer(
             int lineNumber,
             Path file,
             Map<String, Long> vesselTotals,
-            Set<String> warningMessages) throws IOException {
+            Set<String> flagMessages) throws IOException {
         String[] fields = line.split(",", -1);
         try {
             if (fields.length == 3 && fields[0].equals("V")) {
@@ -115,7 +115,7 @@ public record ExpectedAnswer(
                     throw new IOException("Duplicate vessel entry at " + file + ":" + lineNumber);
                 }
             } else if (fields.length == 2 && fields[0].equals("F")) {
-                if (!warningMessages.add(decode(fields[1]))) {
+                if (!flagMessages.add(decode(fields[1]))) {
                     throw new IOException("Duplicate flag entry at " + file + ":" + lineNumber);
                 }
             } else {

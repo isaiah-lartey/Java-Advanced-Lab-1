@@ -172,17 +172,17 @@ class TallyServiceTest {
 
         assertEquals(108_002, result.grandTotal());
         assertEquals(2, result.overweightContainers());
-        assertEquals(2, result.warningCount());
+        assertEquals(2, result.flagCount());
         assertEquals(
                 Set.of(
                         "Overweight: DOMESTIC_OVER on VESSEL_1, 28001 kg (domestic limit 28000)",
                         "Overweight: EXPORT_OVER on VESSEL_1, 26001 kg (export limit 26000)"),
-                Set.copyOf(result.firstWarnings(5)));
+                Set.copyOf(result.firstFlags(5)));
     }
 
     @Test
-    @DisplayName("Returns warning examples in sorted manifest order")
-    void returnsWarningsInSortedManifestOrder() throws Exception {
+    @DisplayName("Returns flag examples in sorted manifest order")
+    void returnsFlagsInSortedManifestOrder() throws Exception {
         Files.writeString(
                 tempDir.resolve("z-last.log"),
                 "VESSEL_1,CONT_Z,DOMESTIC,28001\n");
@@ -196,7 +196,7 @@ class TallyServiceTest {
                 List.of(
                         "Overweight: CONT_A on VESSEL_1, 28001 kg (domestic limit 28000)",
                         "Overweight: CONT_Z on VESSEL_1, 28001 kg (domestic limit 28000)"),
-                result.firstWarnings(5));
+                result.firstFlags(5));
     }
 
     @Test
@@ -229,8 +229,8 @@ class TallyServiceTest {
         assertEquals(1, result.vesselCount());
         assertEquals(expectedGrandTotal, result.grandTotal());
         assertEquals(totalRecords, result.overweightContainers());
-        assertEquals(totalRecords, result.warningCount());
-        assertTrue(result.firstWarnings(totalRecords)
+        assertEquals(totalRecords, result.flagCount());
+        assertTrue(result.firstFlags(totalRecords)
                 .contains(
                         "Overweight: CONT_0_0 on VESSEL_SHARED, 28001 kg (domestic limit 28000)"));
         assertEquals(manifestCount, repository.readersOpened());

@@ -40,7 +40,8 @@ public final class DataGenerator {
         long expectedTotalKg = 0;
         long expectedOverweightContainers = 0;
         Map<String, Long> expectedVesselTotals = new HashMap<>();
-        Set<String> expectedWarnings = new HashSet<>();
+        // Keep answer formatting independent so the stress oracle catches text regressions.
+        Set<String> expectedFlagMessages = new HashSet<>();
 
         for (int vesselIndex = 0; vesselIndex < GeneratorConfig.FILES; vesselIndex++) {
             StringBuilder contents = new StringBuilder();
@@ -63,7 +64,7 @@ public final class DataGenerator {
 
                 if (weightKg > type.limitKg()) {
                     expectedOverweightContainers++;
-                    expectedWarnings.add(
+                    expectedFlagMessages.add(
                             "Overweight: " + container + " on " + vessel + ", " + weightKg
                                     + " kg (" + type.limitLabel()
                                     + " limit " + type.limitKg() + ")");
@@ -76,12 +77,12 @@ public final class DataGenerator {
         new ExpectedAnswer(
                 expectedTotalKg,
                 expectedOverweightContainers,
-                expectedWarnings.size(),
+                expectedFlagMessages.size(),
                 expectedVesselTotals,
-                expectedWarnings)
+                expectedFlagMessages)
                 .write(data.resolve(GeneratorConfig.EXPECTED_FILE));
         System.out.println("Generated " + GeneratorConfig.FILES + " files. Expected: grand total "
                 + expectedTotalKg + ", overweight containers " + expectedOverweightContainers + ", "
-                + expectedWarnings.size() + " overweight flags.");
+                + expectedFlagMessages.size() + " overweight flags.");
     }
 }
