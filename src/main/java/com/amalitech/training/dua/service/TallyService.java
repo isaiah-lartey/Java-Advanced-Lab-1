@@ -2,6 +2,7 @@ package com.amalitech.training.dua.service;
 
 import com.amalitech.training.dua.config.TallyConfig;
 import com.amalitech.training.dua.domain.TallyResult;
+import com.amalitech.training.dua.exception.NoManifestsFoundException;
 import com.amalitech.training.dua.repository.ManifestRepository;
 
 import java.io.IOException;
@@ -25,14 +26,23 @@ public class TallyService {
 
     public TallyResult tally(int threads)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        if (threads < 1) {
+            throw new IllegalArgumentException("Thread count must be at least 1");
+        }
+
+        List<Path> manifests = repository.listManifests();
+        if (manifests.isEmpty()) {
+            throw new NoManifestsFoundException();
+        }
+
         TallyResult result = new TallyResult();
         ManifestProcessor processor = new ManifestProcessor(repository, result);
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         List<Future<?>> futures = new ArrayList<>();
 
         try {
-            for (Path f : repository.listManifests()) {
-                futures.add(pool.submit(() -> processor.process(f)));
+            for (Path manifest : manifests) {
+                futures.add(pool.submit(() -> processor.process(manifest)));
             }
             pool.shutdown();
 

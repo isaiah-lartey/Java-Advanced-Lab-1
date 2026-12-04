@@ -1,6 +1,5 @@
 package com.amalitech.training.dua.service;
 
-import com.amalitech.training.dua.domain.ConsignmentType;
 import com.amalitech.training.dua.domain.DomesticConsignment;
 import com.amalitech.training.dua.domain.ExportConsignment;
 import com.amalitech.training.dua.domain.ManifestRecord;
@@ -9,7 +8,9 @@ import com.amalitech.training.dua.parser.ManifestLineParser;
 import com.amalitech.training.dua.repository.ManifestRepository;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class ManifestProcessor {
 
@@ -22,10 +23,12 @@ public class ManifestProcessor {
     }
 
     public void process(Path manifest) {
+        AtomicInteger lineNumber = new AtomicInteger();
         try {
-            repository.readLines(manifest, line -> apply(ManifestLineParser.parse(line)));
+            repository.readLines(manifest, line -> apply(
+                    ManifestLineParser.parse(line, manifest, lineNumber.incrementAndGet())));
         } catch (IOException e) {
-            System.out.println("could not read " + manifest + ": " + e.getMessage());
+            throw new UncheckedIOException("Could not read manifest " + manifest, e);
         }
     }
 
