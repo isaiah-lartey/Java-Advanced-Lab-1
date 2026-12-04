@@ -4,7 +4,6 @@ import com.amalitech.training.dua.config.TallyConfig;
 import com.amalitech.training.dua.domain.TallyResult;
 import com.amalitech.training.dua.exception.NoManifestsFoundException;
 import com.amalitech.training.dua.exception.TallyIncompleteException;
-import com.amalitech.training.dua.repository.FileManifestRepository;
 import com.amalitech.training.dua.service.TallyService;
 
 import java.io.IOException;
@@ -42,8 +41,8 @@ public final class StressRunner {
         }
 
         ExpectedAnswer expected = ExpectedAnswer.read(dataDir.resolve(TallyConfig.EXPECTED_FILE));
-        FileManifestRepository.resetReaderCounts();
-        TallyService service = new TallyService(new FileManifestRepository(dataDir));
+        CountingFileManifestRepository repository = new CountingFileManifestRepository(dataDir);
+        TallyService service = new TallyService(repository);
         int wrongRuns = 0;
         int failedRuns = 0;
         int failureMessagesShown = 0;
@@ -81,8 +80,8 @@ public final class StressRunner {
         }
 
         long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startTime);
-        int readersOpened = FileManifestRepository.readersOpened();
-        int readersClosed = FileManifestRepository.readersClosed();
+        int readersOpened = repository.readersOpened();
+        int readersClosed = repository.readersClosed();
         boolean readersBalanced = readersOpened == readersClosed;
         boolean passed = wrongRuns == 0 && readersBalanced;
 

@@ -4,6 +4,7 @@ import com.amalitech.training.dua.domain.DomesticConsignment;
 import com.amalitech.training.dua.domain.ExportConsignment;
 import com.amalitech.training.dua.domain.ManifestRecord;
 import com.amalitech.training.dua.exception.MalformedManifestException;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -19,6 +20,7 @@ class ManifestLineParserTest {
     private static final Path FILE = Path.of("manifest.log");
 
     @Test
+    @DisplayName("Parses a domestic manifest record")
     void parsesDomesticRecord() {
         ManifestRecord record = ManifestLineParser.parse(
                 "VESSEL_1,CONT_1,DOMESTIC,25000", FILE, 7);
@@ -27,6 +29,7 @@ class ManifestLineParserTest {
     }
 
     @Test
+    @DisplayName("Parses an export manifest record")
     void parsesExportRecord() {
         ManifestRecord record = ManifestLineParser.parse(
                 "VESSEL_2,CONT_2,EXPORT,24000", FILE, 3);
@@ -35,6 +38,7 @@ class ManifestLineParserTest {
     }
 
     @Test
+    @DisplayName("Rejects incorrect field counts with file and line context")
     void rejectsIncorrectFieldCountsWithFileAndLine() {
         assertMalformed("", 1, "Expected 4 fields, found 1");
         assertMalformed("VESSEL_1,CONT_1,DOMESTIC", 4, "Expected 4 fields, found 3");
@@ -42,11 +46,13 @@ class ManifestLineParserTest {
     }
 
     @Test
+    @DisplayName("Rejects blank fields with file and line context")
     void rejectsBlankFieldsWithFileAndLine() {
         assertMalformed("VESSEL_1,,DOMESTIC,25000", 5, "Field 'container ID' must not be blank");
     }
 
     @Test
+    @DisplayName("Rejects unknown consignment types and preserves the cause")
     void rejectsUnknownConsignmentTypesAndKeepsCause() {
         MalformedManifestException exception = assertMalformed(
                 "VESSEL_1,CONT_1,TRANSHIPMENT,25000", 9, "Unknown consignment type: TRANSHIPMENT");
@@ -55,6 +61,7 @@ class ManifestLineParserTest {
     }
 
     @Test
+    @DisplayName("Rejects nonnumeric weights and preserves the cause")
     void rejectsNonNumericWeightAndKeepsCause() {
         MalformedManifestException exception = assertMalformed(
                 "VESSEL_1,CONT_1,DOMESTIC,heavy", 2, "Invalid weight: heavy");
@@ -63,6 +70,7 @@ class ManifestLineParserTest {
     }
 
     @Test
+    @DisplayName("Rejects zero and negative weights")
     void rejectsZeroAndNegativeWeights() {
         List.of("0", "-1").forEach(weight ->
                 assertMalformed("VESSEL_1,CONT_1,DOMESTIC," + weight, 11,

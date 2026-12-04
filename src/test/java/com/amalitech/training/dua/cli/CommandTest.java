@@ -1,5 +1,6 @@
 package com.amalitech.training.dua.cli;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CommandTest {
 
     @Test
+    @DisplayName("Maps supported command names")
     void mapsSupportedNamesToCommands() {
         assertEquals(Command.RUN, Command.fromName("run"));
         assertEquals(Command.GENERATE, Command.fromName("generate"));
@@ -16,6 +18,7 @@ class CommandTest {
     }
 
     @Test
+    @DisplayName("Rejects unknown command names")
     void rejectsUnknownCommandNames() {
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,

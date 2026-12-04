@@ -1,6 +1,7 @@
 package com.amalitech.training.dua.report;
 
 import com.amalitech.training.dua.domain.TallyResult;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -12,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class TallyReportTest {
 
     @Test
+    @DisplayName("Preserves the tally summary and warning format")
     void preservesTheReportSummaryAndWarningFormat() {
         TallyResult result = new TallyResult();
         result.addWeight("VESSEL_1", 35_000);

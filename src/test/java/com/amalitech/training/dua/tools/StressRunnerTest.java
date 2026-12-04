@@ -1,8 +1,7 @@
 package com.amalitech.training.dua.tools;
 
 import com.amalitech.training.dua.exception.TallyIncompleteException;
-import com.amalitech.training.dua.repository.FileManifestRepository;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -15,7 +14,6 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,12 +22,8 @@ class StressRunnerTest {
     @TempDir
     Path tempDir;
 
-    @BeforeEach
-    void resetReaderCounts() {
-        FileManifestRepository.resetReaderCounts();
-    }
-
     @Test
+    @DisplayName("Passes when summary, vessel totals, and exact flags match")
     void passesWhenSummaryVesselTotalsAndExactFlagsMatch() throws IOException, InterruptedException {
         writeManifest("VESSEL_1,DOMESTIC_OVER,DOMESTIC,28001\n"
                 + "VESSEL_1,EXPORT_LIMIT,EXPORT,26000\n");
@@ -51,6 +45,7 @@ class StressRunnerTest {
     }
 
     @Test
+    @DisplayName("Detects incorrect vessel totals when the grand total matches")
     void detectsIncorrectPerVesselTotalsEvenWhenGrandTotalMatches() throws IOException {
         writeManifest("VESSEL_A,CONT_A,DOMESTIC,100\nVESSEL_B,CONT_B,EXPORT,200\n");
         writeExpected(new ExpectedAnswer(
@@ -71,6 +66,7 @@ class StressRunnerTest {
     }
 
     @Test
+    @DisplayName("Detects incorrect flag text when the flag count matches")
     void detectsDifferentFlagTextEvenWhenFlagCountMatches() throws IOException {
         writeManifest("VESSEL_1,CONT_1,DOMESTIC,28001\n");
         writeExpected(new ExpectedAnswer(
@@ -91,6 +87,7 @@ class StressRunnerTest {
     }
 
     @Test
+    @DisplayName("Reports worker failure causes and fails verification")
     void reportsWorkerFailureCauseAndFailsVerification() throws IOException {
         writeManifest("VESSEL_1,CONT_1,UNKNOWN,100\n");
         writeExpected(new ExpectedAnswer(0, 0, 0, Map.of("VESSEL_1", 0L), Set.of()));
@@ -106,6 +103,7 @@ class StressRunnerTest {
     }
 
     @Test
+    @DisplayName("Rejects invalid run and thread counts")
     void rejectsInvalidRunAndThreadCounts() throws IOException {
         writeExpected(new ExpectedAnswer(0, 0, 0, Map.of("VESSEL_1", 0L), Set.of()));
 

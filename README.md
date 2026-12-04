@@ -13,29 +13,31 @@ what it reports.
 
 ## Running it
 
-Plain Java, no external dependencies. You need JDK 21. Sample data is already in `data/`.
+You need JDK 21 and Maven. Sample data is already in `data/`.
 
-```bash
-# the code now lives in packages, so compile every source file
-# (bash / macOS / Linux)
-javac -d target/classes $(find src/main/java -name '*.java')
-# (PowerShell)
-javac -d target/classes (Get-ChildItem -Recurse src/main/java -Filter *.java).FullName
-# run the job once and print the vessel totals and overweight flags
+```powershell
+# Compile the application and run its JUnit tests
+mvn -q package
+
+# Run the tally once
 java -cp target/classes BatchTally run
 
-# reproduce the failures: runs the job many times and compares each result
-# with the known correct answer (default 200 runs on 16 threads)
+# Compare repeated concurrent runs with the generated answer
 java -cp target/classes BatchTally stress
-java -cp target/classes BatchTally stress 500 8     # runs, then threads
-
-# regenerate the sample data (optional; rewrites data/ and the expected answer)
-java -cp target/classes BatchTally generate
+java -cp target/classes BatchTally stress 500 8
 ```
 
-Run `stress` first, before changing anything. It is your evidence: note how many runs
-come out wrong, how many had a worker thread crash, and the count of log readers opened
-and closed. Run it again after each fix.
+`stress` reports mismatches, elapsed time, and reader counts. A mismatch causes a
+nonzero process exit. Run it before and after the fixes to capture evidence.
+
+To generate sample data in a separate directory, pass that directory explicitly:
+
+```powershell
+java -cp target/classes BatchTally generate C:\temp\dua-sample
+```
+
+Generation replaces `*.log` files in the chosen target directory. With no directory
+argument, it uses `data/`.
 
 ## What to hand in
 

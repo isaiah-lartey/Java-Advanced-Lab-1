@@ -5,7 +5,8 @@ import com.amalitech.training.dua.exception.MalformedManifestException;
 import com.amalitech.training.dua.exception.NoManifestsFoundException;
 import com.amalitech.training.dua.repository.FileManifestRepository;
 import com.amalitech.training.dua.repository.ManifestRepository;
-import org.junit.jupiter.api.BeforeEach;
+import com.amalitech.training.dua.tools.CountingFileManifestRepository;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -31,12 +32,8 @@ class TallyServiceTest {
     @TempDir
     Path tempDir;
 
-    @BeforeEach
-    void resetReaderCounts() {
-        FileManifestRepository.resetReaderCounts();
-    }
-
     @Test
+    @DisplayName("Rejects thread counts below one")
     void rejectsThreadCountsBelowOne() {
         ManifestRepository repository = new ManifestRepository() {
             @Override
@@ -57,6 +54,7 @@ class TallyServiceTest {
     }
 
     @Test
+    @DisplayName("Reports when workers exceed the completion timeout")
     void reportsWhenWorkersDoNotFinishBeforeTheTimeout() {
         CountDownLatch workerBlocker = new CountDownLatch(1);
         ManifestRepository repository = new ManifestRepository() {
@@ -82,6 +80,7 @@ class TallyServiceTest {
     }
 
     @Test
+    @DisplayName("Rejects a directory with no manifests")
     void rejectsAnEmptyManifestDirectory() {
         NoManifestsFoundException exception = assertThrows(
                 NoManifestsFoundException.class,
@@ -90,6 +89,7 @@ class TallyServiceTest {
     }
 
     @Test
+    @DisplayName("Reports a missing manifest directory")
     void reportsAMissingManifestDirectory() {
         Path missingDirectory = tempDir.resolve("missing");
 
@@ -98,6 +98,7 @@ class TallyServiceTest {
     }
 
     @Test
+    @DisplayName("Propagates manifest read failures through the worker future")
     void propagatesReadFailuresThroughFutureGet() {
         Path manifest = Path.of("unreadable.log");
         ManifestRepository repository = new ManifestRepository() {
@@ -122,6 +123,7 @@ class TallyServiceTest {
     }
 
     @Test
+    @DisplayName("Propagates malformed rows with file and line context")
     void propagatesMalformedRowsWithFileAndLineThroughFutureGet() throws IOException {
         Path manifest = tempDir.resolve("bad.log");
         Files.writeString(manifest, "VESSEL_1,CONT_1,DOMESTIC,25000\nVESSEL_1,CONT_2,UNKNOWN,10\n");
@@ -136,6 +138,7 @@ class TallyServiceTest {
     }
 
     @Test
+    @DisplayName("Flags only weights above each consignment limit")
     void flagsOnlyWeightsAboveEachConsignmentLimit() throws Exception {
         Path manifest = tempDir.resolve("limits.log");
         Files.writeString(manifest, """
@@ -158,6 +161,7 @@ class TallyServiceTest {
     }
 
     @Test
+    @DisplayName("Safely aggregates shared totals and flags across concurrent manifests")
     void aggregatesSharedTotalsCountersAndFlagsAcrossConcurrentManifests() throws Exception {
         int manifestCount = 64;
         int recordsPerManifest = 50;
@@ -176,7 +180,8 @@ class TallyServiceTest {
             Files.writeString(tempDir.resolve("manifest_" + fileIndex + ".log"), contents);
         }
 
-        TallyResult result = new TallyService(new FileManifestRepository(tempDir)).tally(12);
+        CountingFileManifestRepository repository = new CountingFileManifestRepository(tempDir);
+        TallyResult result = new TallyService(repository).tally(12);
 
         long expectedGrandTotal = 0;
         for (int index = 0; index < totalRecords; index++) {
@@ -188,7 +193,7 @@ class TallyServiceTest {
         assertEquals(totalRecords, result.warningCount());
         assertTrue(result.firstWarnings(totalRecords)
                 .contains("Overweight: CONT_0_0 on VESSEL_SHARED, 28001 kg (domestic limit 28000)"));
-        assertEquals(manifestCount, FileManifestRepository.readersOpened());
-        assertEquals(manifestCount, FileManifestRepository.readersClosed());
+        assertEquals(manifestCount, repository.readersOpened());
+        assertEquals(manifestCount, repository.readersClosed());
     }
 }

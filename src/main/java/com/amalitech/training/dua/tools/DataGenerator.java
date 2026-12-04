@@ -21,7 +21,10 @@ public final class DataGenerator {
     }
 
     public static void generate() throws IOException {
-        Path data = TallyConfig.DATA_DIR;
+        generate(TallyConfig.DATA_DIR);
+    }
+
+    public static void generate(Path data) throws IOException {
         Files.createDirectories(data);
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(data, "*.log")) {
             for (Path path : ds) {
@@ -44,7 +47,8 @@ public final class DataGenerator {
                 ConsignmentType type = random.nextBoolean()
                         ? new ExportConsignment()
                         : new DomesticConsignment();
-                long weightKg = 16_000 + random.nextInt(10_600);
+                long weightKg = TallyConfig.MIN_GENERATED_WEIGHT_KG
+                        + random.nextInt(TallyConfig.GENERATED_WEIGHT_RANGE_KG);
 
                 contents.append(vessel).append(',').append(container).append(',')
                         .append(type.code()).append(',').append(weightKg).append('\n');

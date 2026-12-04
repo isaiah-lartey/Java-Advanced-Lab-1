@@ -1,5 +1,6 @@
 package com.amalitech.training.dua.tools;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -19,6 +20,7 @@ class ExpectedAnswerTest {
     Path tempDir;
 
     @Test
+    @DisplayName("Round-trips vessel totals and exact flag messages")
     void roundTripsVesselTotalsAndFlagMessages() throws IOException {
         ExpectedAnswer expected = new ExpectedAnswer(
                 35_001,
@@ -34,6 +36,7 @@ class ExpectedAnswerTest {
     }
 
     @Test
+    @DisplayName("Rejects a legacy summary without detailed expected values")
     void rejectsLegacySummaryWithoutDetailedExpectedValues() throws IOException {
         Path file = tempDir.resolve("EXPECTED.txt");
         Files.writeString(file, "35,0,0\n");
