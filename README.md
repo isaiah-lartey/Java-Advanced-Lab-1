@@ -49,48 +49,37 @@ This is a small Java command-line application targeting Java 21. It reads local 
 each line into a domain record, processes manifests concurrently, and prints a tally.
 There is no database, web server, message broker, or external service.
 
-<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels, subgraphs are id["label"], arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
-~~~mermaid
-flowchart TD
-    subgraph UserLayer["Operator and command line"]
-        Operator["Operator or CI"]
-        Launcher["BatchTally launcher"]
-        CLI["CommandLine"]
-    end
-    subgraph AppLayer["Tally application"]
-        Service["TallyService"]
-        Processor["ManifestProcessor"]
-        Parser["ManifestLineParser"]
-        PartTally["ManifestTally"]
-        Result["TallyResult"]
-        Report["TallyReport"]
-    end
-    subgraph FileLayer["Local files"]
-        Manifests["Vessel manifest files"]
-        ExpectedFile["EXPECTED.txt"]
-    end
-    subgraph ToolLayer["Developer tools"]
-        Generator["DataGenerator"]
-        Stress["StressRunner"]
-        ReaderMetrics["CountingFileManifestRepository"]
-    end
+The run path is below. Every manifest is handled by its own task, and each task returns a private
+`ManifestTally`. Nothing is shared between workers; `TallyService` merges the finished results on one thread.
 
-    Operator -->|"runs command"| Launcher
-    Launcher -->|"delegates arguments"| CLI
-    CLI -->|"runs tally"| Service
-    Service -->|"submits each manifest"| Processor
-    Processor -->|"parses each line"| Parser
-    Processor -->|"returns private result"| PartTally
-    Service -->|"merges in sorted file order"| Result
-    Service -->|"returns complete result"| Report
-    Service -->|"reads through repository"| Manifests
-    Generator -->|"creates sample data"| Manifests
-    Generator -->|"writes expected answer"| ExpectedFile
-    CLI -->|"runs repeated checks"| Stress
-    Stress -->|"tallies and compares"| Service
-    Stress -->|"loads expected values"| ExpectedFile
-    Stress -->|"counts open and close events"| ReaderMetrics
-~~~
+```mermaid
+flowchart TD
+    cli["CommandLine, run command"] --> service["TallyService"]
+    service -->|"submits one task per manifest"| processor["ManifestProcessor<br/>on a pool thread"]
+    processor -->|"readLines closes the reader"| repo["ManifestRepository"]
+    repo --> files[("manifest files")]
+    processor -->|"each line"| parser["ManifestLineParser"]
+    processor -->|"returns a private result"| part["ManifestTally"]
+    part -->|"Future.get"| service
+    service -->|"merges in sorted file order"| result["TallyResult"]
+    result --> report["TallyReport prints"]
+```
+
+The development tools (data generation and the stress check) sit beside the run path:
+
+```mermaid
+flowchart LR
+    cli["CommandLine"] -->|stress| stress["StressRunner"]
+    cli -->|generate| gen["DataGenerator"]
+    gen -->|writes| files[("manifest files")]
+    gen -->|"writes answer key"| expected[("EXPECTED.txt")]
+    stress -->|reads| expected
+    stress -->|"tallies N times and compares exactly"| service["TallyService"]
+    service -->|uses| iface["ManifestRepository"]
+    file["FileManifestRepository"] -->|implements| iface
+    counting["CountingFileManifestRepository"] -->|extends| file
+    stress -->|"counts opens and closes"| counting
+```
 
 ### Technology stack
 
@@ -117,88 +106,71 @@ prints only after every worker succeeds.
 
 ### Class and component map
 
-The diagram focuses on active classes and their dependencies. Arrows mean "uses", "creates",
-"implements", or "produces", as stated on each link.
+The domain model is a closed, sealed set of consignment types. Adding a permitted type (for example
+transhipment) stops the build at the exhaustive switch in `ManifestProcessor`:
 
-<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels, subgraphs are id["label"], arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
-~~~mermaid
+```mermaid
+classDiagram
+    direction LR
+    class ConsignmentType {
+        <<sealed interface>>
+        code()
+        limitKg()
+        limitLabel()
+    }
+    class DomesticConsignment {
+        <<record>>
+    }
+    class ExportConsignment {
+        <<record>>
+    }
+    class ConsignmentTypes {
+        fromCode(code)
+    }
+    class ManifestRecord {
+        <<record>>
+        vessel
+        containerId
+        weightKg
+    }
+    class OverweightFlag {
+        <<record>>
+        message()
+    }
+    class ManifestTally {
+        <<record>>
+        weightByVessel
+        overweightContainers
+    }
+    class TallyResult {
+        merge(tally)
+    }
+    ConsignmentType <|.. DomesticConsignment
+    ConsignmentType <|.. ExportConsignment
+    ConsignmentTypes ..> ConsignmentType : maps code to
+    ManifestRecord --> ConsignmentType
+    OverweightFlag --> ConsignmentType
+    ManifestTally o-- OverweightFlag
+    TallyResult ..> ManifestTally : merges
+    note for ConsignmentType "Adding a permitted type breaks the build in the exhaustive switch in ManifestProcessor"
+```
+
+Every failure ends the run loudly. No partial report is printed:
+
+```mermaid
 flowchart LR
-    subgraph Entry["Entry and configuration"]
-        cBatch["BatchTally"]
-        cCLI["CommandLine"]
-        cCommand["Command"]
-        cConfig["TallyConfig"]
-        cGeneratorConfig["GeneratorConfig"]
-    end
-    subgraph Processing["Manifest processing"]
-        cService["TallyService"]
-        cProcessor["ManifestProcessor"]
-        cRepository["ManifestRepository"]
-        cFileRepository["FileManifestRepository"]
-        cParser["ManifestLineParser"]
-    end
-    subgraph Domain["Domain model"]
-        cType["ConsignmentType"]
-        cDomestic["DomesticConsignment"]
-        cExport["ExportConsignment"]
-        cRegistry["ConsignmentTypes"]
-        cRecord["ManifestRecord"]
-        cPartTally["ManifestTally"]
-        cFlag["OverweightFlag"]
-        cResult["TallyResult"]
-    end
-    subgraph Output["Reporting"]
-        cReport["TallyReport"]
-    end
-    subgraph Tools["Generation and verification"]
-        cGenerator["DataGenerator"]
-        cExpected["ExpectedAnswer"]
-        cStress["StressRunner"]
-        cCountingRepository["CountingFileManifestRepository"]
-    end
-    subgraph Failures["Reported failures"]
-        cMalformed["MalformedManifestException"]
-        cEmpty["NoManifestsFoundException"]
-        cIncomplete["TallyIncompleteException"]
-        cReadFailure["ManifestReadException"]
-    end
-
-    cBatch -->|"launches"| cCLI
-    cCLI -->|"parses command with"| cCommand
-    cCLI -->|"reads settings from"| cConfig
-    cCLI -->|"uses generator settings"| cGeneratorConfig
-    cCLI -->|"starts parallel work"| cService
-    cCLI -->|"prints result with"| cReport
-    cCLI -->|"can invoke"| cGenerator
-    cCLI -->|"can invoke"| cStress
-    cService -->|"uses"| cRepository
-    cService -->|"creates processor"| cProcessor
-    cService -->|"returns"| cResult
-    cFileRepository -->|"implements"| cRepository
-    cProcessor -->|"reads lines through"| cRepository
-    cProcessor -->|"parses with"| cParser
-    cProcessor -->|"returns"| cPartTally
-    cService -->|"merges in manifest order"| cResult
-    cParser -->|"resolves type with"| cRegistry
-    cParser -->|"creates"| cRecord
-    cProcessor -->|"creates"| cFlag
-    cRegistry -->|"returns"| cType
-    cDomestic -->|"implements"| cType
-    cExport -->|"implements"| cType
-    cRecord -->|"contains"| cType
-    cGenerator -->|"creates"| cDomestic
-    cGenerator -->|"creates"| cExport
-    cGenerator -->|"writes answer through"| cExpected
-    cStress -->|"runs repeatedly through"| cService
-    cStress -->|"compares against"| cExpected
-    cCountingRepository -->|"extends"| cFileRepository
-    cStress -->|"uses reader metrics from"| cCountingRepository
-    cReport -->|"reads summary from"| cResult
-    cParser -->|"raises"| cMalformed
-    cService -->|"raises when input is empty"| cEmpty
-    cStress -->|"raises on verification mismatch"| cIncomplete
-    cProcessor -->|"reports read failure"| cReadFailure
-~~~
+    io["IOException while reading"] -->|wrapped| read["ManifestReadException"]
+    bad["Bad line, unknown type, weight 0 or less"] --> malformed["MalformedManifestException"]
+    read --> future["Future.get in TallyService"]
+    malformed --> future
+    future -->|"every failure collected"| incomplete["TallyIncompleteException"]
+    slow["Workers not done in time"] --> timeout["TimeoutException"]
+    empty["No manifest files"] --> none["NoManifestsFoundException"]
+    incomplete --> main["BatchTally"]
+    timeout --> main
+    none --> main
+    main -->|"message on stderr, exit 1"| clerk(["No report is printed"])
+```
 
 ### Class inventory
 
@@ -313,7 +285,3 @@ JUnit classes contain 37 test cases and use temporary files or small repository 
 | [ManifestRecordTest](src/test/java/com/amalitech/training/dua/domain/ManifestRecordTest.java) | Record invariants for blank fields and nonpositive weights. |
 | [ExpectedAnswerTest](src/test/java/com/amalitech/training/dua/tools/ExpectedAnswerTest.java) | Expected-answer serialization and legacy-file rejection. |
 | [StressRunnerTest](src/test/java/com/amalitech/training/dua/tools/StressRunnerTest.java) | Exact verification, mismatches, failures, and invalid run settings. |
-
-`TRANSHIPMENT` is a future type, so there is no positive tally test for its weight rules yet.
-The current tests verify it is rejected until registered; the saved compiler check verifies
-that a newly permitted type cannot be omitted from the processing switch.
