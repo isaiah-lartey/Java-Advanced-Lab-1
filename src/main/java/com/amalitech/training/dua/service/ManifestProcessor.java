@@ -3,50 +3,63 @@ package com.amalitech.training.dua.service;
 import com.amalitech.training.dua.domain.DomesticConsignment;
 import com.amalitech.training.dua.domain.ExportConsignment;
 import com.amalitech.training.dua.domain.ManifestRecord;
-import com.amalitech.training.dua.domain.TallyResult;
+import com.amalitech.training.dua.domain.ManifestTally;
+import com.amalitech.training.dua.domain.OverweightFlag;
+import com.amalitech.training.dua.exception.ManifestReadException;
 import com.amalitech.training.dua.parser.ManifestLineParser;
 import com.amalitech.training.dua.repository.ManifestRepository;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class ManifestProcessor {
 
     private final ManifestRepository repository;
-    private final TallyResult result;
 
-    public ManifestProcessor(ManifestRepository repository, TallyResult result) {
+    public ManifestProcessor(ManifestRepository repository) {
         this.repository = repository;
-        this.result = result;
     }
 
-    public void process(Path manifest) {
+    public ManifestTally process(Path manifest) throws ManifestReadException {
+        ManifestAccumulator accumulator = new ManifestAccumulator();
         AtomicInteger lineNumber = new AtomicInteger();
         try {
-            repository.readLines(manifest, line -> apply(
+            repository.readLines(manifest, line -> accumulator.add(
                     ManifestLineParser.parse(line, manifest, lineNumber.incrementAndGet())));
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not read manifest " + manifest, e);
+            throw new ManifestReadException(manifest, e);
         }
+        return accumulator.toTally();
     }
 
-    private void apply(ManifestRecord record) {
-        result.addWeight(record.vessel(), record.weightKg());
+    private static final class ManifestAccumulator {
+        private final Map<String, Long> weightByVessel = new HashMap<>();
+        private final List<OverweightFlag> flags = new ArrayList<>();
+        private long overweightContainers;
 
-        if (isOverweight(record)) {
-            result.countOverweight();
-            result.addWarning("Overweight: " + record.containerId() + " on " + record.vessel() + ", "
-                    + record.weightKg() + " kg (" + record.type().limitLabel() + " limit "
-                    + record.type().limitKg() + ")");
+        private void add(ManifestRecord record) {
+            weightByVessel.merge(record.vessel(), record.weightKg(), Long::sum);
+            if (isOverweight(record)) {
+                overweightContainers++;
+                flags.add(new OverweightFlag(
+                        record.containerId(), record.vessel(), record.weightKg(), record.type()));
+            }
         }
-    }
 
-    private boolean isOverweight(ManifestRecord record) {
-        return switch (record.type()) {
-            case DomesticConsignment domestic -> record.weightKg() > domestic.limitKg();
-            case ExportConsignment export -> record.weightKg() > export.limitKg();
-        };
+        private ManifestTally toTally() {
+            return new ManifestTally(weightByVessel, overweightContainers, flags);
+        }
+
+        private boolean isOverweight(ManifestRecord record) {
+            return switch (record.type()) {
+                case DomesticConsignment domestic -> record.weightKg() > domestic.limitKg();
+                case ExportConsignment export -> record.weightKg() > export.limitKg();
+            };
+        }
     }
 }

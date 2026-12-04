@@ -2,7 +2,9 @@ package com.amalitech.training.dua.service;
 
 import com.amalitech.training.dua.domain.TallyResult;
 import com.amalitech.training.dua.exception.MalformedManifestException;
+import com.amalitech.training.dua.exception.ManifestReadException;
 import com.amalitech.training.dua.exception.NoManifestsFoundException;
+import com.amalitech.training.dua.exception.TallyIncompleteException;
 import com.amalitech.training.dua.repository.FileManifestRepository;
 import com.amalitech.training.dua.repository.ManifestRepository;
 import com.amalitech.training.dua.tools.CountingFileManifestRepository;
@@ -11,13 +13,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
@@ -99,7 +99,7 @@ class TallyServiceTest {
 
     @Test
     @DisplayName("Propagates manifest read failures through the worker future")
-    void propagatesReadFailuresThroughFutureGet() {
+    void reportsReadFailuresAsAnIncompleteTally() {
         Path manifest = Path.of("unreadable.log");
         ManifestRepository repository = new ManifestRepository() {
             @Override
@@ -113,13 +113,33 @@ class TallyServiceTest {
             }
         };
 
-        ExecutionException exception = assertThrows(
-                ExecutionException.class,
+        TallyIncompleteException exception = assertThrows(
+                TallyIncompleteException.class,
                 () -> new TallyService(repository).tally(1));
 
-        UncheckedIOException cause = assertInstanceOf(UncheckedIOException.class, exception.getCause());
+        ManifestReadException cause = assertInstanceOf(
+                ManifestReadException.class, exception.failures().get(0));
         assertTrue(cause.getMessage().contains(manifest.toString()));
         assertEquals("read failed", cause.getCause().getMessage());
+    }
+
+    @Test
+    @DisplayName("Collects failures from every manifest before rejecting the tally")
+    void reportsAllWorkerFailures() throws IOException {
+        Path firstManifest = tempDir.resolve("a-first.log");
+        Path secondManifest = tempDir.resolve("b-second.log");
+        Files.writeString(firstManifest, "VESSEL_1,CONT_1,UNKNOWN,100\n");
+        Files.writeString(secondManifest, "VESSEL_2,CONT_2,UNKNOWN,100\n");
+
+        TallyIncompleteException exception = assertThrows(
+                TallyIncompleteException.class,
+                () -> new TallyService(new FileManifestRepository(tempDir)).tally(2));
+
+        assertEquals(2, exception.failures().size());
+        assertTrue(exception.failures().stream()
+                .anyMatch(failure -> failure.getMessage().contains(firstManifest.toString())));
+        assertTrue(exception.failures().stream()
+                .anyMatch(failure -> failure.getMessage().contains(secondManifest.toString())));
     }
 
     @Test
@@ -128,12 +148,12 @@ class TallyServiceTest {
         Path manifest = tempDir.resolve("bad.log");
         Files.writeString(manifest, "VESSEL_1,CONT_1,DOMESTIC,25000\nVESSEL_1,CONT_2,UNKNOWN,10\n");
 
-        ExecutionException exception = assertThrows(
-                ExecutionException.class,
+        TallyIncompleteException exception = assertThrows(
+                TallyIncompleteException.class,
                 () -> new TallyService(new FileManifestRepository(tempDir)).tally(1));
 
         MalformedManifestException cause = assertInstanceOf(
-                MalformedManifestException.class, exception.getCause());
+                MalformedManifestException.class, exception.failures().get(0));
         assertTrue(cause.getMessage().contains(manifest + ":2"));
     }
 
@@ -158,6 +178,25 @@ class TallyServiceTest {
                         "Overweight: DOMESTIC_OVER on VESSEL_1, 28001 kg (domestic limit 28000)",
                         "Overweight: EXPORT_OVER on VESSEL_1, 26001 kg (export limit 26000)"),
                 Set.copyOf(result.firstWarnings(5)));
+    }
+
+    @Test
+    @DisplayName("Returns warning examples in sorted manifest order")
+    void returnsWarningsInSortedManifestOrder() throws Exception {
+        Files.writeString(
+                tempDir.resolve("z-last.log"),
+                "VESSEL_1,CONT_Z,DOMESTIC,28001\n");
+        Files.writeString(
+                tempDir.resolve("a-first.log"),
+                "VESSEL_1,CONT_A,DOMESTIC,28001\n");
+
+        TallyResult result = new TallyService(new FileManifestRepository(tempDir)).tally(2);
+
+        assertEquals(
+                List.of(
+                        "Overweight: CONT_A on VESSEL_1, 28001 kg (domestic limit 28000)",
+                        "Overweight: CONT_Z on VESSEL_1, 28001 kg (domestic limit 28000)"),
+                result.firstWarnings(5));
     }
 
     @Test
@@ -192,7 +231,8 @@ class TallyServiceTest {
         assertEquals(totalRecords, result.overweightContainers());
         assertEquals(totalRecords, result.warningCount());
         assertTrue(result.firstWarnings(totalRecords)
-                .contains("Overweight: CONT_0_0 on VESSEL_SHARED, 28001 kg (domestic limit 28000)"));
+                .contains(
+                        "Overweight: CONT_0_0 on VESSEL_SHARED, 28001 kg (domestic limit 28000)"));
         assertEquals(manifestCount, repository.readersOpened());
         assertEquals(manifestCount, repository.readersClosed());
     }

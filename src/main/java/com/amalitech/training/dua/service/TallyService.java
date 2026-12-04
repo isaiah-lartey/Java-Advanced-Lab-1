@@ -1,8 +1,10 @@
 package com.amalitech.training.dua.service;
 
 import com.amalitech.training.dua.config.TallyConfig;
+import com.amalitech.training.dua.domain.ManifestTally;
 import com.amalitech.training.dua.domain.TallyResult;
 import com.amalitech.training.dua.exception.NoManifestsFoundException;
+import com.amalitech.training.dua.exception.TallyIncompleteException;
 import com.amalitech.training.dua.repository.ManifestRepository;
 
 import java.io.IOException;
@@ -10,6 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,7 +37,7 @@ public class TallyService {
     }
 
     public TallyResult tally(int threads)
-            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+            throws IOException, InterruptedException, TimeoutException, TallyIncompleteException {
         if (threads < 1) {
             throw new IllegalArgumentException("Thread count must be at least 1");
         }
@@ -45,9 +48,9 @@ public class TallyService {
         }
 
         TallyResult result = new TallyResult();
-        ManifestProcessor processor = new ManifestProcessor(repository, result);
+        ManifestProcessor processor = new ManifestProcessor(repository);
         ExecutorService pool = Executors.newFixedThreadPool(threads);
-        List<Future<?>> futures = new ArrayList<>();
+        List<Future<ManifestTally>> futures = new ArrayList<>();
 
         try {
             for (Path manifest : manifests) {
@@ -60,8 +63,19 @@ public class TallyService {
                         + timeout + " " + timeoutUnit.toString().toLowerCase(Locale.ROOT));
             }
 
-            for (Future<?> future : futures) {
-                future.get();
+            List<Throwable> failures = new ArrayList<>();
+            for (int index = 0; index < futures.size(); index++) {
+                try {
+                    result.merge(futures.get(index).get());
+                } catch (ExecutionException exception) {
+                    failures.add(exception.getCause() == null ? exception : exception.getCause());
+                } catch (CancellationException exception) {
+                    failures.add(new TimeoutException(
+                            "Tally task was cancelled for " + manifests.get(index)));
+                }
+            }
+            if (!failures.isEmpty()) {
+                throw new TallyIncompleteException(failures.size(), manifests.size(), failures);
             }
             return result;
         } finally {

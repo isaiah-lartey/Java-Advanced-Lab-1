@@ -1,27 +1,21 @@
 package com.amalitech.training.dua.domain;
 
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.LongAdder;
 
 public final class TallyResult {
 
-    private final Map<String, Long> totals = new ConcurrentHashMap<>();
-    private final LongAdder overweightContainers = new LongAdder();
-    private final Set<String> warnings = ConcurrentHashMap.newKeySet();
+    private final Map<String, Long> totals = new HashMap<>();
+    private long overweightContainers;
+    private final Map<String, OverweightFlag> flagsByMessage = new LinkedHashMap<>();
 
-    public void addWeight(String vessel, long kg) {
-        totals.merge(vessel, kg, Long::sum);
-    }
-
-    public void countOverweight() {
-        overweightContainers.increment();
-    }
-
-    public void addWarning(String msg) {
-        warnings.add(msg);
+    public void merge(ManifestTally tally) {
+        tally.weightByVessel().forEach((vessel, kg) -> totals.merge(vessel, kg, Long::sum));
+        overweightContainers += tally.overweightContainers();
+        tally.flags().forEach(flag -> flagsByMessage.putIfAbsent(flag.message(), flag));
     }
 
     public int vesselCount() {
@@ -34,25 +28,25 @@ public final class TallyResult {
 
     public long grandTotal() {
         long grand = 0;
-        for (long v : totals.values()) {
-            grand += v;
+        for (long vesselTotal : totals.values()) {
+            grand += vesselTotal;
         }
         return grand;
     }
 
     public long overweightContainers() {
-        return overweightContainers.sum();
+        return overweightContainers;
     }
 
     public int warningCount() {
-        return warnings.size();
+        return flagsByMessage.size();
     }
 
     public Set<String> warningMessages() {
-        return Set.copyOf(warnings);
+        return Set.copyOf(flagsByMessage.keySet());
     }
 
     public List<String> firstWarnings(int limit) {
-        return warnings.stream().limit(limit).toList();
+        return flagsByMessage.keySet().stream().limit(limit).toList();
     }
 }
