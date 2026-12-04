@@ -1,9 +1,19 @@
 package com.amalitech.training.dua.domain;
 
-public record DomesticConsignment(String code, long limitKg, String limitLabel)
-        implements ConsignmentType {
+public record DomesticConsignment() implements ConsignmentType {
 
-    public DomesticConsignment() {
-        this("DOMESTIC", 28_000, "domestic");
+    @Override
+    public String code() {
+        return "DOMESTIC";
+    }
+
+    @Override
+    public long limitKg() {
+        return 28_000;
+    }
+
+    @Override
+    public String limitLabel() {
+        return "domestic";
     }
 }

@@ -52,8 +52,8 @@ class ManifestLineParserTest {
     }
 
     @Test
-    @DisplayName("Rejects unknown consignment types and preserves the cause")
-    void rejectsUnknownConsignmentTypesAndKeepsCause() {
+    @DisplayName("Rejects unregistered TRANSHIPMENT with file and line context")
+    void rejectsUnregisteredTranshipmentWithFileLineAndCause() {
         MalformedManifestException exception = assertMalformed(
                 "VESSEL_1,CONT_1,TRANSHIPMENT,25000", 9, "Unknown consignment type: TRANSHIPMENT");
 
