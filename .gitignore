@@ -8,4 +8,5 @@ target/
 .settings/
 .DS_Store
 *.zip
-FIX_TRACKER.md.github/
+FIX_TRACKER.md
+.github/

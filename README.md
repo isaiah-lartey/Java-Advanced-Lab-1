@@ -14,7 +14,6 @@ the totals, flag content, or report format. Warning examples are now ordered con
 **Start here:** [Diagnosis](DIAGNOSIS.md) · [Project architecture](#project-architecture)
 · [Class map](#class-and-component-map) · [Verification results](#verification-results)
 · [Design decisions](#design-decisions) · [Tests](#tests) · [Improvement](#improvement-beyond-the-brief)
-· [Architecture diagram](.github/modernize/assessment/engines/facts/architecture-diagram.md)
 
 ## Running it
 
