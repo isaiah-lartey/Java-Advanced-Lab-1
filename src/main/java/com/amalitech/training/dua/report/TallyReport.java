@@ -9,8 +9,10 @@ public final class TallyReport {
     }
 
     public static void print(TallyResult result) {
-        System.out.println(result.vesselCount() + " vessels loaded, " + result.grandTotal() + " kg in total.");
-        System.out.println(result.overweightContainers() + " containers over their legal limit, for example:");
-        result.firstWarnings(5).forEach(w -> System.out.println("  " + w));
+        System.out.println(
+                result.vesselCount() + " vessels loaded, " + result.grandTotal() + " kg in total.");
+        System.out.println(
+                result.overweightContainers() + " containers over their legal limit, for example:");
+        result.firstWarnings(5).forEach(warning -> System.out.println("  " + warning));
     }
 }
