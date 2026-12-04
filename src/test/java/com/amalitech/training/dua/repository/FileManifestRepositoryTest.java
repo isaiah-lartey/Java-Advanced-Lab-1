@@ -6,8 +6,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.charset.MalformedInputException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -61,5 +63,30 @@ class FileManifestRepositoryTest {
 
         assertEquals(0, repository.readersOpened());
         assertEquals(0, repository.readersClosed());
+    }
+
+    @Test
+    @DisplayName("Reads UTF-8 manifest content consistently")
+    void readsUtf8ManifestContent() throws IOException {
+        Path manifest = tempDir.resolve("utf8.log");
+        Files.writeString(manifest, "VESSEL_É,CONT_1,DOMESTIC,100\n");
+        FileManifestRepository repository = new FileManifestRepository(tempDir);
+        List<String> lines = new ArrayList<>();
+
+        repository.readLines(manifest, lines::add);
+
+        assertEquals(List.of("VESSEL_É,CONT_1,DOMESTIC,100"), lines);
+    }
+
+    @Test
+    @DisplayName("Rejects malformed UTF-8 manifest content")
+    void rejectsMalformedUtf8ManifestContent() throws IOException {
+        Path manifest = tempDir.resolve("invalid-utf8.log");
+        Files.write(manifest, new byte[] {(byte) 0xFF});
+        FileManifestRepository repository = new FileManifestRepository(tempDir);
+
+        assertThrows(MalformedInputException.class,
+                () -> repository.readLines(manifest, line -> {
+                }));
     }
 }

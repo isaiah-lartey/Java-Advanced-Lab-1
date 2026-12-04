@@ -1,9 +1,9 @@
 package com.amalitech.training.dua.report;
 
-import com.amalitech.training.dua.domain.TallyResult;
 import com.amalitech.training.dua.domain.DomesticConsignment;
 import com.amalitech.training.dua.domain.ManifestTally;
 import com.amalitech.training.dua.domain.OverweightFlag;
+import com.amalitech.training.dua.domain.TallyResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -18,8 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class TallyReportTest {
 
     @Test
-    @DisplayName("Preserves the tally summary and warning format")
-    void preservesTheReportSummaryAndWarningFormat() {
+    @DisplayName("Preserves the tally summary and flag format")
+    void preservesTheReportSummaryAndFlagFormat() {
         TallyResult result = new TallyResult();
         result.merge(new ManifestTally(
                 Map.of("VESSEL_1", 35_000L),
@@ -27,13 +27,9 @@ class TallyReportTest {
                 List.of(new OverweightFlag(
                         "CONT_1", "VESSEL_1", 35_000, new DomesticConsignment()))));
 
-        PrintStream originalOut = System.out;
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        try (PrintStream capturedOut = new PrintStream(output, true, StandardCharsets.UTF_8)) {
-            System.setOut(capturedOut);
-            TallyReport.print(result);
-        } finally {
-            System.setOut(originalOut);
+        try (PrintStream capturedOutput = new PrintStream(output, true, StandardCharsets.UTF_8)) {
+            TallyReport.print(result, capturedOutput);
         }
 
         String newline = System.lineSeparator();

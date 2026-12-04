@@ -28,16 +28,31 @@ class CommandTest {
     }
 
     @Test
-    @DisplayName("Rejects non-positive or non-numeric stress arguments")
-    void rejectsInvalidStressArguments() throws Exception {
-        IllegalArgumentException invalidRunCount = assertThrows(
+    @DisplayName("Rejects a nonnumeric positive integer")
+    void rejectsNonnumericPositiveInteger() {
+        IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> CommandLine.execute(new String[] {"stress", "zero", "16"}));
-        assertTrue(invalidRunCount.getMessage().contains("Run count must be a positive integer"));
+                () -> CommandLine.parsePositiveInteger("zero", "Run count"));
+        assertTrue(exception.getMessage().contains("Run count must be a positive integer"));
+    }
 
-        IllegalArgumentException invalidThreadCount = assertThrows(
+    @Test
+    @DisplayName("Rejects zero and negative positive-integer values")
+    void rejectsNonpositiveIntegerValues() {
+        IllegalArgumentException zero = assertThrows(
                 IllegalArgumentException.class,
-                () -> CommandLine.execute(new String[] {"stress", "10", "0"}));
-        assertTrue(invalidThreadCount.getMessage().contains("Thread count must be at least 1"));
+                () -> CommandLine.parsePositiveInteger("0", "Thread count"));
+        IllegalArgumentException negative = assertThrows(
+                IllegalArgumentException.class,
+                () -> CommandLine.parsePositiveInteger("-3", "Thread count"));
+
+        assertTrue(zero.getMessage().contains("Thread count must be at least 1"));
+        assertTrue(negative.getMessage().contains("Thread count must be at least 1"));
+    }
+
+    @Test
+    @DisplayName("Parses a positive integer")
+    void parsesPositiveInteger() {
+        assertEquals(16, CommandLine.parsePositiveInteger("16", "Thread count"));
     }
 }
