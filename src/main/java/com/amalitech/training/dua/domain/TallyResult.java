@@ -4,11 +4,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.LongAdder;
 
 public final class TallyResult {
 
     private final Map<String, Long> totals = new ConcurrentHashMap<>();
-    private long overweightContainers = 0;
+    private final LongAdder overweightContainers = new LongAdder();
     private final Set<String> warnings = ConcurrentHashMap.newKeySet();
 
     public void addWeight(String vessel, long kg) {
@@ -16,7 +17,7 @@ public final class TallyResult {
     }
 
     public void countOverweight() {
-        overweightContainers = overweightContainers + 1;
+        overweightContainers.increment();
     }
 
     public void addWarning(String msg) {
@@ -36,7 +37,7 @@ public final class TallyResult {
     }
 
     public long overweightContainers() {
-        return overweightContainers;
+        return overweightContainers.sum();
     }
 
     public int warningCount() {
