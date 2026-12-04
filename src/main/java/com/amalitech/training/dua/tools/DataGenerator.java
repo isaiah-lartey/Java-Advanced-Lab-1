@@ -9,7 +9,9 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -30,6 +32,7 @@ public final class DataGenerator {
         Random random = new Random(42);
         long expectedGrand = 0;
         long expectedOverweight = 0;
+        Map<String, Long> expectedVesselTotals = new HashMap<>();
         Set<String> expectedWarnings = new HashSet<>();
 
         for (int i = 0; i < TallyConfig.FILES; i++) {
@@ -46,6 +49,7 @@ public final class DataGenerator {
                 contents.append(vessel).append(',').append(container).append(',')
                         .append(type.code()).append(',').append(weightKg).append('\n');
                 expectedGrand += weightKg;
+                expectedVesselTotals.merge(vessel, weightKg, Long::sum);
 
                 if (weightKg > type.limitKg()) {
                     expectedOverweight++;
@@ -57,7 +61,8 @@ public final class DataGenerator {
             Files.writeString(data.resolve(vessel + "_manifest.log"), contents.toString());
         }
 
-        new ExpectedAnswer(expectedGrand, expectedOverweight, expectedWarnings.size())
+        new ExpectedAnswer(
+                expectedGrand, expectedOverweight, expectedWarnings.size(), expectedVesselTotals, expectedWarnings)
                 .write(data.resolve(TallyConfig.EXPECTED_FILE));
         System.out.println("Generated " + TallyConfig.FILES + " files. Expected: grand total " + expectedGrand
                 + ", overweight containers " + expectedOverweight + ", " + expectedWarnings.size()

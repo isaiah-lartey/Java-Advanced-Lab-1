@@ -28,6 +28,10 @@ public final class TallyResult {
         return totals.size();
     }
 
+    public Map<String, Long> vesselTotals() {
+        return Map.copyOf(totals);
+    }
+
     public long grandTotal() {
         long grand = 0;
         for (long v : totals.values()) {
@@ -42,6 +46,10 @@ public final class TallyResult {
 
     public int warningCount() {
         return warnings.size();
+    }
+
+    public Set<String> warningMessages() {
+        return Set.copyOf(warnings);
     }
 
     public List<String> firstWarnings(int limit) {
