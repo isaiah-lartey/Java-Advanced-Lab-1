@@ -1,5 +1,8 @@
 package com.amalitech.training.dua.service;
 
+import com.amalitech.training.dua.domain.ConsignmentType;
+import com.amalitech.training.dua.domain.DomesticConsignment;
+import com.amalitech.training.dua.domain.ExportConsignment;
 import com.amalitech.training.dua.domain.ManifestRecord;
 import com.amalitech.training.dua.domain.TallyResult;
 import com.amalitech.training.dua.parser.ManifestLineParser;
@@ -8,7 +11,6 @@ import com.amalitech.training.dua.repository.ManifestRepository;
 import java.io.IOException;
 import java.nio.file.Path;
 
-// One manifest file in, its records added to the shared result.
 public class ManifestProcessor {
 
     private final ManifestRepository repository;
@@ -27,22 +29,21 @@ public class ManifestProcessor {
         }
     }
 
-    // Limits are still duplicated here and in the generator (defect #11).
-    private void apply(ManifestRecord rec) {
-        if (rec.type().equals("DOMESTIC")) {
-            result.addWeight(rec.vessel(), rec.weightKg());
-            if (rec.weightKg() > 28000) {
-                result.countOverweight();
-                result.addWarning("Overweight: " + rec.containerId() + " on " + rec.vessel() + ", "
-                        + rec.weightKg() + " kg (domestic limit 28000)");
-            }
-        } else if (rec.type().equals("EXPORT")) {
-            result.addWeight(rec.vessel(), rec.weightKg());
-            if (rec.weightKg() > 26000) {
-                result.countOverweight();
-                result.addWarning("Overweight: " + rec.containerId() + " on " + rec.vessel() + ", "
-                        + rec.weightKg() + " kg (export limit 26000)");
-            }
+    private void apply(ManifestRecord record) {
+        result.addWeight(record.vessel(), record.weightKg());
+
+        if (isOverweight(record)) {
+            result.countOverweight();
+            result.addWarning("Overweight: " + record.containerId() + " on " + record.vessel() + ", "
+                    + record.weightKg() + " kg (" + record.type().limitLabel() + " limit "
+                    + record.type().limitKg() + ")");
         }
+    }
+
+    private boolean isOverweight(ManifestRecord record) {
+        return switch (record.type()) {
+            case DomesticConsignment domestic -> record.weightKg() > domestic.limitKg();
+            case ExportConsignment export -> record.weightKg() > export.limitKg();
+        };
     }
 }
