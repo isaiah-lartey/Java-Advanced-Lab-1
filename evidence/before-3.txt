@@ -1,0 +1,13 @@
+run 0: grand 183358543 (expected 191802923), overweight containers 241 (expected 251), overweight flags 227 (expected 251), a worker thread crashed
+run 1: grand 182810895 (expected 191802923), overweight containers 236 (expected 251), overweight flags 228 (expected 251), a worker thread crashed
+run 2: grand 184898279 (expected 191802923), overweight containers 243 (expected 251), overweight flags 235 (expected 251), a worker thread crashed
+run 3: grand 180139221 (expected 191802923), overweight containers 231 (expected 251), overweight flags 213 (expected 251), a worker thread crashed
+run 4: grand 191421627 (expected 191802923), overweight containers 251 (expected 251), overweight flags 241 (expected 251)
+run 5: grand 191169017 (expected 191802923), overweight containers 251 (expected 251), overweight flags 245 (expected 251)
+run 6: grand 160523472 (expected 191802923), overweight containers 251 (expected 251), overweight flags 243 (expected 251)
+run 7: grand 175962824 (expected 191802923), overweight containers 251 (expected 251), overweight flags 245 (expected 251)
+run 8: grand 173674587 (expected 191802923), overweight containers 251 (expected 251), overweight flags 237 (expected 251)
+run 9: grand 191295693 (expected 191802923), overweight containers 251 (expected 251), overweight flags 244 (expected 251)
+--- 200 runs on 16 threads: 200 wrong, 9 with a crashed worker, 0 correct
+--- log readers opened: 30000, closed: 0
+seconds: 2.8431569
