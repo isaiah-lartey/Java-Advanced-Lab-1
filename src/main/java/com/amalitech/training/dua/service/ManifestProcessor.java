@@ -5,7 +5,6 @@ import com.amalitech.training.dua.domain.TallyResult;
 import com.amalitech.training.dua.parser.ManifestLineParser;
 import com.amalitech.training.dua.repository.ManifestRepository;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Path;
 
@@ -22,11 +21,7 @@ public class ManifestProcessor {
 
     public void process(Path manifest) {
         try {
-            BufferedReader r = repository.open(manifest);
-            String line;
-            while ((line = r.readLine()) != null) {
-                apply(ManifestLineParser.parse(line));
-            }
+            repository.readLines(manifest, line -> apply(ManifestLineParser.parse(line)));
         } catch (IOException e) {
             System.out.println("could not read " + manifest + ": " + e.getMessage());
         }

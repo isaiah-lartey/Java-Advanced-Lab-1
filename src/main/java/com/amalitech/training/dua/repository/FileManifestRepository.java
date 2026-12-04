@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 public class FileManifestRepository implements ManifestRepository {
 
@@ -28,21 +29,35 @@ public class FileManifestRepository implements ManifestRepository {
     public List<Path> listManifests() throws IOException {
         List<Path> out = new ArrayList<>();
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(dataDir, "*.log")) {
-            for (Path p : ds) out.add(p);
+            for (Path p : ds) {
+                out.add(p);
+            }
         }
         out.sort(Comparator.naturalOrder());
         return out;
     }
 
     @Override
-    public BufferedReader open(Path manifest) throws IOException {
-        READERS_OPENED.incrementAndGet();
-        return new BufferedReader(new FileReader(manifest.toFile())) {
-            @Override public void close() throws IOException {
+    public void readLines(Path manifest, Consumer<String> lineConsumer) throws IOException {
+        try (BufferedReader reader = open(manifest)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                lineConsumer.accept(line);
+            }
+        }
+    }
+
+    private BufferedReader open(Path manifest) throws IOException {
+        BufferedReader reader = new BufferedReader(new FileReader(manifest.toFile())) {
+            @Override
+            public void close() throws IOException {
                 READERS_CLOSED.incrementAndGet();
                 super.close();
             }
         };
+        // Counted only now: a failed open above throws before a reader exists.
+        READERS_OPENED.incrementAndGet();
+        return reader;
     }
 
     public static void resetReaderCounts() {
