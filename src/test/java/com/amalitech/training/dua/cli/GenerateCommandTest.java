@@ -1,7 +1,7 @@
 package com.amalitech.training.dua.cli;
 
-import com.amalitech.training.dua.config.TallyConfig;
 import com.amalitech.training.dua.tools.ExpectedAnswer;
+import com.amalitech.training.dua.tools.GeneratorConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,23 +20,29 @@ class GenerateCommandTest {
     Path tempDir;
 
     @Test
-    @DisplayName("Generates files only in the specified directory")
+    @DisplayName("Replaces only generated manifests in the specified directory")
     void generatesDataAndExpectedAnswerOnlyInTheSpecifiedDirectory() throws Exception {
         Path targetDirectory = Files.createDirectory(tempDir.resolve("generated"));
-        Path oldManifest = Files.createFile(targetDirectory.resolve("old.log"));
+        Path oldGeneratedManifest = Files.createFile(
+                targetDirectory.resolve("VESSEL_999_manifest.log"));
+        Path unrelatedLog = Files.createFile(targetDirectory.resolve("other.log"));
         Path keepFile = Files.writeString(targetDirectory.resolve("keep.txt"), "keep");
 
         CommandLine.execute(new String[] {"generate", targetDirectory.toString()});
 
-        assertFalse(Files.exists(oldManifest));
+        assertFalse(Files.exists(oldGeneratedManifest));
+        assertTrue(Files.exists(unrelatedLog));
         assertTrue(Files.exists(keepFile));
         try (Stream<Path> files = Files.list(targetDirectory)) {
-            assertEquals(TallyConfig.FILES,
-                    files.filter(path -> path.getFileName().toString().endsWith(".log")).count());
+            assertEquals(GeneratorConfig.FILES,
+                    files.filter(path -> path.getFileName().toString().startsWith("VESSEL_")
+                            && path.getFileName().toString().endsWith("_manifest.log"))
+                            .count());
         }
 
-        ExpectedAnswer expected = ExpectedAnswer.read(targetDirectory.resolve(TallyConfig.EXPECTED_FILE));
-        assertEquals(TallyConfig.FILES, expected.vesselTotals().size());
+        ExpectedAnswer expected = ExpectedAnswer.read(
+                targetDirectory.resolve(GeneratorConfig.EXPECTED_FILE));
+        assertEquals(GeneratorConfig.FILES, expected.vesselTotals().size());
         assertEquals(191_802_923L, expected.grandTotal());
     }
 }

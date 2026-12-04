@@ -26,4 +26,18 @@ class CommandTest {
 
         assertTrue(exception.getMessage().contains("Unknown command: stres"));
     }
+
+    @Test
+    @DisplayName("Rejects non-positive or non-numeric stress arguments")
+    void rejectsInvalidStressArguments() throws Exception {
+        IllegalArgumentException invalidRunCount = assertThrows(
+                IllegalArgumentException.class,
+                () -> CommandLine.execute(new String[] {"stress", "zero", "16"}));
+        assertTrue(invalidRunCount.getMessage().contains("Run count must be a positive integer"));
+
+        IllegalArgumentException invalidThreadCount = assertThrows(
+                IllegalArgumentException.class,
+                () -> CommandLine.execute(new String[] {"stress", "10", "0"}));
+        assertTrue(invalidThreadCount.getMessage().contains("Thread count must be at least 1"));
+    }
 }

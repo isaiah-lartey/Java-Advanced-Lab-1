@@ -24,7 +24,8 @@ class StressRunnerTest {
 
     @Test
     @DisplayName("Passes when summary, vessel totals, and exact flags match")
-    void passesWhenSummaryVesselTotalsAndExactFlagsMatch() throws IOException, InterruptedException {
+    void passesWhenSummaryVesselTotalsAndExactFlagsMatch()
+            throws IOException, InterruptedException, TallyIncompleteException {
         writeManifest("VESSEL_1,DOMESTIC_OVER,DOMESTIC,28001\n"
                 + "VESSEL_1,EXPORT_LIMIT,EXPORT,26000\n");
         writeExpected(new ExpectedAnswer(
@@ -38,7 +39,8 @@ class StressRunnerTest {
         StressRunner.run(tempDir, 3, 2, output(output));
 
         String report = output.toString(StandardCharsets.UTF_8);
-        assertTrue(report.contains("3 runs on 2 threads: 0 wrong, 0 worker failures/timeouts, 3 correct"));
+        assertTrue(report.contains(
+                "3 runs on 2 threads: 0 wrong, 0 worker failures/timeouts, 3 correct"));
         assertTrue(report.contains("--- verification: PASS"));
         assertTrue(report.contains("--- elapsed: "));
         assertTrue(report.contains("log readers opened: 3, closed: 3"));

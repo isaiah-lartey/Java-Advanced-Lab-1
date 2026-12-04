@@ -25,7 +25,9 @@ class ManifestLineParserTest {
         ManifestRecord record = ManifestLineParser.parse(
                 "VESSEL_1,CONT_1,DOMESTIC,25000", FILE, 7);
 
-        assertEquals(new ManifestRecord("VESSEL_1", "CONT_1", new DomesticConsignment(), 25_000), record);
+        assertEquals(
+                new ManifestRecord("VESSEL_1", "CONT_1", new DomesticConsignment(), 25_000),
+                record);
     }
 
     @Test
@@ -34,7 +36,9 @@ class ManifestLineParserTest {
         ManifestRecord record = ManifestLineParser.parse(
                 "VESSEL_2,CONT_2,EXPORT,24000", FILE, 3);
 
-        assertEquals(new ManifestRecord("VESSEL_2", "CONT_2", new ExportConsignment(), 24_000), record);
+        assertEquals(
+                new ManifestRecord("VESSEL_2", "CONT_2", new ExportConsignment(), 24_000),
+                record);
     }
 
     @Test
@@ -77,7 +81,8 @@ class ManifestLineParserTest {
                         "Weight must be greater than zero: " + weight));
     }
 
-    private static MalformedManifestException assertMalformed(String line, int lineNumber, String message) {
+    private static MalformedManifestException assertMalformed(
+            String line, int lineNumber, String message) {
         MalformedManifestException exception = assertThrows(
                 MalformedManifestException.class,
                 () -> ManifestLineParser.parse(line, FILE, lineNumber));

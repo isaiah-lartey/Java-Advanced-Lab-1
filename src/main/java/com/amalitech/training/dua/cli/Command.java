@@ -8,7 +8,8 @@ public enum Command {
             case "generate" -> GENERATE;
             case "stress" -> STRESS;
             case "run" -> RUN;
-            default -> throw new IllegalArgumentException("Unknown command: " + name);
+            default -> throw new IllegalArgumentException(
+                    "Unknown command: " + name + "; use run, stress or generate");
         };
     }
 }

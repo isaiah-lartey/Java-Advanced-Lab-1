@@ -23,9 +23,9 @@ public class FileManifestRepository implements ManifestRepository {
     @Override
     public List<Path> listManifests() throws IOException {
         List<Path> out = new ArrayList<>();
-        try (DirectoryStream<Path> ds = Files.newDirectoryStream(dataDir, "*.log")) {
-            for (Path p : ds) {
-                out.add(p);
+        try (DirectoryStream<Path> manifestPaths = Files.newDirectoryStream(dataDir, "*.log")) {
+            for (Path manifest : manifestPaths) {
+                out.add(manifest);
             }
         }
         out.sort(Comparator.naturalOrder());

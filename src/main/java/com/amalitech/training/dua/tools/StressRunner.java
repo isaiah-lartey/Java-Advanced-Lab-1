@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.ExecutionException;
+import java.util.stream.Collectors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -27,12 +27,13 @@ public final class StressRunner {
     private StressRunner() {
     }
 
-    public static void run(int runs, int threads) throws IOException, InterruptedException {
+    public static void run(int runs, int threads)
+            throws IOException, InterruptedException, TallyIncompleteException {
         run(TallyConfig.DATA_DIR, runs, threads, System.out);
     }
 
     static void run(Path dataDir, int runs, int threads, PrintStream output)
-            throws IOException, InterruptedException {
+            throws IOException, InterruptedException, TallyIncompleteException {
         if (runs < 1) {
             throw new IllegalArgumentException("Run count must be at least 1");
         }
@@ -40,7 +41,8 @@ public final class StressRunner {
             throw new IllegalArgumentException("Thread count must be at least 1");
         }
 
-        ExpectedAnswer expected = ExpectedAnswer.read(dataDir.resolve(TallyConfig.EXPECTED_FILE));
+        ExpectedAnswer expected = ExpectedAnswer.read(
+                dataDir.resolve(GeneratorConfig.EXPECTED_FILE));
         CountingFileManifestRepository repository = new CountingFileManifestRepository(dataDir);
         TallyService service = new TallyService(repository);
         int wrongRuns = 0;
@@ -58,23 +60,25 @@ public final class StressRunner {
                         output.println("run " + (runIndex + 1) + ": " + mismatch);
                     }
                 }
-            } catch (ExecutionException e) {
+            } catch (TallyIncompleteException exception) {
                 wrongRuns++;
                 failedRuns++;
                 if (failureMessagesShown++ < MAX_FAILURES_TO_PRINT) {
-                    output.println("run " + (runIndex + 1) + ": worker task failed: " + describeCause(e));
+                    output.println(
+                            "run " + (runIndex + 1) + ": worker task failed: "
+                                    + describeFailures(exception));
                 }
-            } catch (TimeoutException e) {
+            } catch (TimeoutException exception) {
                 wrongRuns++;
                 failedRuns++;
                 if (failureMessagesShown++ < MAX_FAILURES_TO_PRINT) {
-                    output.println("run " + (runIndex + 1) + ": " + e.getMessage());
+                    output.println("run " + (runIndex + 1) + ": " + exception.getMessage());
                 }
-            } catch (IOException | NoManifestsFoundException e) {
+            } catch (IOException | NoManifestsFoundException exception) {
                 wrongRuns++;
                 failedRuns++;
                 if (failureMessagesShown++ < MAX_FAILURES_TO_PRINT) {
-                    output.println("run " + (runIndex + 1) + ": " + describeCause(e));
+                    output.println("run " + (runIndex + 1) + ": " + describeCause(exception));
                 }
             }
         }
@@ -85,8 +89,9 @@ public final class StressRunner {
         boolean readersBalanced = readersOpened == readersClosed;
         boolean passed = wrongRuns == 0 && readersBalanced;
 
-        output.println("--- " + runs + " runs on " + threads + " threads: " + wrongRuns + " wrong, "
-                + failedRuns + " worker failures/timeouts, " + (runs - wrongRuns) + " correct");
+        output.println("--- " + runs + " runs on " + threads + " threads: "
+                + wrongRuns + " wrong, " + failedRuns + " worker failures/timeouts, "
+                + (runs - wrongRuns) + " correct");
         output.println("--- verification: " + (passed ? "PASS" : "FAIL"));
         output.println("--- elapsed: " + elapsedMillis + " ms");
         output.println("--- log readers opened: " + readersOpened + ", closed: " + readersClosed);
@@ -94,16 +99,19 @@ public final class StressRunner {
         if (!passed) {
             String readerStatus = readersBalanced
                     ? ""
-                    : "; reader count mismatch (opened " + readersOpened + ", closed " + readersClosed + ")";
+                    : "; reader count mismatch (opened " + readersOpened
+                            + ", closed " + readersClosed + ")";
             throw new TallyIncompleteException(
-                    "Stress verification failed: " + wrongRuns + " of " + runs + " runs were wrong" + readerStatus);
+                    "Stress verification failed: " + wrongRuns + " of " + runs
+                            + " runs were wrong" + readerStatus);
         }
     }
 
     private static String describeMismatch(ExpectedAnswer expected, TallyResult actual) {
         List<String> differences = new ArrayList<>();
         if (actual.grandTotal() != expected.grandTotal()) {
-            differences.add("grand total " + actual.grandTotal() + " (expected " + expected.grandTotal() + ")");
+            differences.add("grand total " + actual.grandTotal()
+                    + " (expected " + expected.grandTotal() + ")");
         }
         if (actual.overweightContainers() != expected.overweightContainers()) {
             differences.add("overweight containers " + actual.overweightContainers()
@@ -136,12 +144,15 @@ public final class StressRunner {
         List<String> examples = vesselNames.stream()
                 .filter(name -> !Objects.equals(expectedTotals.get(name), actualTotals.get(name)))
                 .limit(5)
-                .map(name -> name + " expected " + expectedTotals.get(name) + " but was " + actualTotals.get(name))
+                .map(vesselName -> vesselName + " expected " + expectedTotals.get(vesselName)
+                        + " but was " + actualTotals.get(vesselName))
                 .toList();
         return examples.toString();
     }
 
-    private static String describeWarningDifferences(Set<String> expectedWarnings, Set<String> actualWarnings) {
+    private static String describeWarningDifferences(
+            Set<String> expectedWarnings,
+            Set<String> actualWarnings) {
         Set<String> missing = new TreeSet<>(expectedWarnings);
         missing.removeAll(actualWarnings);
         Set<String> unexpected = new TreeSet<>(actualWarnings);
@@ -153,9 +164,10 @@ public final class StressRunner {
         return values.stream().limit(3).toList();
     }
 
-    private static String describeCause(ExecutionException exception) {
-        Throwable cause = exception.getCause();
-        return describeCause(cause == null ? exception : cause);
+    private static String describeFailures(TallyIncompleteException exception) {
+        return exception.failures().stream()
+                .map(StressRunner::describeCause)
+                .collect(Collectors.joining(", "));
     }
 
     private static String describeCause(Throwable cause) {

@@ -23,7 +23,8 @@ public record ExpectedAnswer(
         vesselTotals = Map.copyOf(vesselTotals);
         warningMessages = Set.copyOf(warningMessages);
         if (overweightFlags != warningMessages.size()) {
-            throw new IllegalArgumentException("Expected flag count does not match expected flag messages");
+            throw new IllegalArgumentException(
+                    "Expected flag count does not match expected flag messages");
         }
     }
 
@@ -50,34 +51,51 @@ public record ExpectedAnswer(
             }
 
             if (vesselTotals.isEmpty()) {
-                throw new IOException("Expected answer has no vessel totals; run generate: " + file);
+                throw new IOException(
+                        "Expected answer has no vessel totals; run generate: " + file);
             }
             if (warningMessages.size() != overweightFlags) {
-                throw new IOException("Expected answer flag count does not match its messages: " + file);
+                throw new IOException(
+                        "Expected answer flag count does not match its messages: " + file);
             }
             if (vesselTotals.values().stream().mapToLong(Long::longValue).sum() != grandTotal) {
-                throw new IOException("Expected answer vessel totals do not match grand total: " + file);
+                throw new IOException(
+                        "Expected answer vessel totals do not match grand total: " + file);
             }
 
             return new ExpectedAnswer(
-                    grandTotal, overweightContainers, overweightFlags, vesselTotals, warningMessages);
-        } catch (NumberFormatException e) {
-            throw new IOException("Invalid numeric value in expected answer file: " + file, e);
+                    grandTotal,
+                    overweightContainers,
+                    overweightFlags,
+                    vesselTotals,
+                    warningMessages);
+        } catch (NumberFormatException exception) {
+            throw new IOException(
+                    "Invalid numeric value in expected answer file: " + file, exception);
         }
     }
 
     public void write(Path file) throws IOException {
         StringBuilder content = new StringBuilder()
-                .append(grandTotal).append(',').append(overweightContainers).append(',').append(overweightFlags)
+                .append(grandTotal)
+                .append(',')
+                .append(overweightContainers)
+                .append(',')
+                .append(overweightFlags)
                 .append('\n');
 
         vesselTotals.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .forEach(entry -> content.append("V,")
-                        .append(encode(entry.getKey())).append(',').append(entry.getValue()).append('\n'));
+                        .append(encode(entry.getKey()))
+                        .append(',')
+                        .append(entry.getValue())
+                        .append('\n'));
         warningMessages.stream()
                 .sorted()
-                .forEach(message -> content.append("F,").append(encode(message)).append('\n'));
+                .forEach(message -> content.append("F,")
+                        .append(encode(message))
+                        .append('\n'));
 
         Files.writeString(file, content, StandardCharsets.UTF_8);
     }
@@ -101,10 +119,12 @@ public record ExpectedAnswer(
                     throw new IOException("Duplicate flag entry at " + file + ":" + lineNumber);
                 }
             } else {
-                throw new IOException("Invalid expected answer entry at " + file + ":" + lineNumber);
+                throw new IOException(
+                        "Invalid expected answer entry at " + file + ":" + lineNumber);
             }
-        } catch (IllegalArgumentException e) {
-            throw new IOException("Invalid expected answer entry at " + file + ":" + lineNumber, e);
+        } catch (IllegalArgumentException exception) {
+            throw new IOException(
+                    "Invalid expected answer entry at " + file + ":" + lineNumber, exception);
         }
     }
 
