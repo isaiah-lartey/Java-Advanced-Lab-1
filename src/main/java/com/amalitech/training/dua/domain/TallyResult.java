@@ -1,17 +1,16 @@
 package com.amalitech.training.dua.domain;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
-// Moved out of BatchTally with no change in behaviour. It is still NOT thread-safe:
-// that is defects #1, #6 and #7, fixed one commit at a time.
 public final class TallyResult {
 
-    private final Map<String, Long> totals = new HashMap<>();   // kilograms loaded per vessel
+    private final Map<String, Long> totals = new HashMap<>();
     private long overweightContainers = 0;
-    private final List<String> warnings = new ArrayList<>();    // one flag per overweight container
+    private final Set<String> warnings = ConcurrentHashMap.newKeySet();
 
     public void addWeight(String vessel, long kg) {
         totals.put(vessel, totals.getOrDefault(vessel, 0L) + kg);
@@ -22,11 +21,7 @@ public final class TallyResult {
     }
 
     public void addWarning(String msg) {
-        boolean seen = false;
-        for (String w : warnings) {
-            if (w.equals(msg)) { seen = true; break; }
-        }
-        if (!seen) warnings.add(msg);
+        warnings.add(msg);
     }
 
     public int vesselCount() {
@@ -35,7 +30,9 @@ public final class TallyResult {
 
     public long grandTotal() {
         long grand = 0;
-        for (long v : totals.values()) grand += v;
+        for (long v : totals.values()) {
+            grand += v;
+        }
         return grand;
     }
 
