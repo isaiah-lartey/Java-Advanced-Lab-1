@@ -1,4 +1,6 @@
+Apache Maven 3.10.1 (3afd8084b5629f80b97750906a719879ed4cd283)
+Runtime: Temurin 25.0.5.1
 Logical processors: 8
-openjdk version "25.0.5.0.2" 2026-10-22 LTS
-OpenJDK Runtime Environment Microsoft-15780179 (build 25.0.5.0.2+1-LTS)
-OpenJDK 64-Bit Server VM Microsoft-15780179 (build 25.0.5.0.2+1-LTS, mixed mode, sharing)
+openjdk version "25.0.5.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)

@@ -1,0 +1,7 @@
+Command: javac with a new permitted record lacking isOverweight(long)
+Exit code: 1
+
+C:\Users\pc\AppData\Local\Temp\dua-transhipment-08dbe4940cea4b2c976f80c993dde535\com\amalitech\training\dua\domain\TranshipmentConsignment.java:1: error: TranshipmentConsignment is not abstract and does not override abstract method isOverweight(long) in ConsignmentType
+package com.amalitech.training.dua.domain; public record TranshipmentConsignment() implements ConsignmentType {}
+                                                  ^
+1 error

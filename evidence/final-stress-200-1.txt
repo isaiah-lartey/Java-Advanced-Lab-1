@@ -1,0 +1,4 @@
+--- 200 runs on 1 threads: 0 wrong, 0 worker failures/timeouts, 200 correct
+--- verification: PASS
+--- elapsed: 5725 ms
+--- log readers opened: 30000, closed: 30000

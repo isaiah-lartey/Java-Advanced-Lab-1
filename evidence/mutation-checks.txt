@@ -1,0 +1,13 @@
+Mutation checks (temporary source mutations; both were reverted afterward)
+
+1. DomesticConsignment.isOverweight: changed `weightKg > LIMIT_KG` to `weightKg >= LIMIT_KG`.
+   Command: mvn -q -Dtest=ConsignmentTypeTest test
+   Result: FAILED as expected. ConsignmentTypeTest.domesticAtLimitIsNotOverweight expected false
+   but received true.
+
+2. TallyResult.merge: changed the vessel-total `totals.merge(..., Long::sum)` to `totals.put`.
+   Command: mvn -q -Dtest=TallyResultMergeTest test
+   Result: FAILED as expected. TallyResultMergeTest expected a grand total of 60000 but received
+   30000 after merging two tallies.
+
+Both targeted tests pass with the original implementation.

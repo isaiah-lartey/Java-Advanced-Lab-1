@@ -9,7 +9,7 @@ your work is assessed.
 This is the tally that reads the port's manifests, one per vessel, totals the weight loaded on each vessel and flags every container over its legal limit. It passes casual use, but under load it is unreliable: the totals are
 sometimes wrong, now and then it crashes, and it leaks resources the longer it runs.
 Your job is to work out why, fix it properly, and prove it is fixed without changing
-the totals, flag content, or report format. Warning examples are now ordered consistently.
+the totals, flag content, or report format.
 
 **Start here:** [Diagnosis](DIAGNOSIS.md) · [Project architecture](#project-architecture)
 · [Class map](#class-and-component-map) · [Verification results](#verification-results)
@@ -17,27 +17,30 @@ the totals, flag content, or report format. Warning examples are now ordered con
 
 ## Running it
 
-You need JDK 21 or newer and Maven. Sample data is already in `data/`.
+Requires JDK 21 or newer (the code is compiled with `--release 21`). Sample data is already
+in `data/`.
 
 ```powershell
 # Compile the application and run its JUnit tests
 mvn -q package
 
 # Run the tally once
-java -cp target/classes BatchTally run
+java -cp target/dua-timber-exporters.jar BatchTally run
 
 # Compare repeated concurrent runs with the generated answer
-java -cp target/classes BatchTally stress
-java -cp target/classes BatchTally stress 500 8
+java -cp target/dua-timber-exporters.jar BatchTally stress
+java -cp target/dua-timber-exporters.jar BatchTally stress 500 8
 ```
 
 `stress` reports mismatches, elapsed time, and reader counts. A mismatch causes a
 nonzero process exit. Run it before and after the fixes to capture evidence.
+`data/` is resolved relative to the folder where you run the command. For slower disks,
+override the worker timeout with `-Ddua.timeout.minutes=5`.
 
 To generate sample data in a separate directory, pass that directory explicitly:
 
 ```powershell
-java -cp target/classes BatchTally generate C:\temp\dua-sample
+java -cp target/dua-timber-exporters.jar BatchTally generate C:\temp\dua-sample
 ```
 
 Generation replaces only its own `VESSEL_*_manifest.log` files in the chosen target
@@ -85,9 +88,9 @@ flowchart LR
 
 | Layer | Technology | Version | Purpose |
 | --- | --- | --- | --- |
-| Runtime | Java | 21 language release | CLI application and concurrent manifest processing |
-| Test runtime | OpenJDK | 25.0.5 | Local validation runtime |
-| Build | Maven | Not pinned | Compile, package, and run tests |
+| Required runtime | Java | 21 or newer; compiled with `--release 21` | CLI application and concurrent processing |
+| Local runtime used for measurements | OpenJDK Temurin | 25.0.5.1 | Evidence in [environment.txt](evidence/environment.txt) was produced on this JDK |
+| Build | Maven | 3.10.1 | Compile, package, and run tests |
 | Tests | JUnit Jupiter | 5.13.4 | Unit and focused integration-style tests |
 | Persistence | Local text files | N/A | Vessel manifests and `EXPECTED.txt` answer data |
 
@@ -106,8 +109,9 @@ prints only after every worker succeeds.
 
 ### Class and component map
 
-The domain model is a closed, sealed set of consignment types. Adding a permitted type (for example
-transhipment) stops the build at the exhaustive switch in `ManifestProcessor`:
+The domain model is a closed, sealed set of consignment types. Each type owns its weight rule;
+adding a permitted type (for example transhipment) stops the build until that type implements
+the rule:
 
 ```mermaid
 classDiagram
@@ -117,6 +121,7 @@ classDiagram
         code()
         limitKg()
         limitLabel()
+        isOverweight(weightKg)
     }
     class DomesticConsignment {
         <<record>>
@@ -152,7 +157,7 @@ classDiagram
     OverweightFlag --> ConsignmentType
     ManifestTally o-- OverweightFlag
     TallyResult ..> ManifestTally : merges
-    note for ConsignmentType "Adding a permitted type breaks the build in the exhaustive switch in ManifestProcessor"
+    note for ConsignmentType "Each new permitted type must implement isOverweight"
 ```
 
 Every failure ends the run loudly. No partial report is printed:
@@ -191,54 +196,56 @@ flowchart LR
 ## Verification results
 
 The original harness produced wrong results in all three `stress 200 16` baseline runs.
-After the fixes, the same workload passed three times, followed by a larger `stress 1000 16`
-run:
+After the final fixes, the same workload passed three times, followed by a larger
+`stress 1000 16` run:
 
 | Run | Wrong / correct | Worker failures or timeouts | Readers opened / closed | Elapsed |
 | --- | --- | --- | --- | --- |
 | Before: `stress 200 16`, run 1 | 200 / 0 | 8 crashed workers | 30,000 / 0 | 2.56 s |
 | Before: `stress 200 16`, run 2 | 200 / 0 | 7 crashed workers | 30,000 / 0 | 2.82 s |
 | Before: `stress 200 16`, run 3 | 200 / 0 | 9 crashed workers | 30,000 / 0 | 2.84 s |
-| After: `stress 200 16`, run 1 | 0 / 200 | 0 | 30,000 / 30,000 | 4.17 s |
-| After: `stress 200 16`, run 2 | 0 / 200 | 0 | 30,000 / 30,000 | 3.27 s |
-| After: `stress 200 16`, run 3 | 0 / 200 | 0 | 30,000 / 30,000 | 3.39 s |
-| After: `stress 200 1` | 0 / 200 | 0 | 30,000 / 30,000 | 7.09 s |
-| After: `stress 200 8` | 0 / 200 | 0 | 30,000 / 30,000 | 4.54 s |
-| After: `stress 1000 16` | 0 / 1,000 | 0 | 150,000 / 150,000 | 31.93 s |
+| After: `stress 200 16`, run 1 | 0 / 200 | 0 | 30,000 / 30,000 | 3.84 s |
+| After: `stress 200 16`, run 2 | 0 / 200 | 0 | 30,000 / 30,000 | 4.15 s |
+| After: `stress 200 16`, run 3 | 0 / 200 | 0 | 30,000 / 30,000 | 3.55 s |
+| After: `stress 200 1` | 0 / 200 | 0 | 30,000 / 30,000 | 5.73 s |
+| After: `stress 200 8` | 0 / 200 | 0 | 30,000 / 30,000 | 3.27 s |
+| After: `stress 1000 16` | 0 / 1,000 | 0 | 150,000 / 150,000 | 14.32 s |
 
 Baseline outputs: [run 1](evidence/before-1.txt), [run 2](evidence/before-2.txt), and
-[run 3](evidence/before-3.txt). Final outputs: [200-run verification 1](evidence/after-share-nothing-200-16-1.txt),
-[200-run verification 2](evidence/after-share-nothing-200-16-2.txt),
-[200-run verification 3](evidence/after-share-nothing-200-16-3.txt), and
-[1000-run verification](evidence/after-share-nothing-1000-16.txt).
-The [final normal run](evidence/after-run.txt) reports 150 vessels, 191,802,923 kg, and
-251 overweight containers. The report format, warning wording, totals, and limits are
-unchanged. Warning examples now appear in sorted manifest order, so repeated runs produce
+[run 3](evidence/before-3.txt). Final outputs:
+[200-run verification 1](evidence/final-stress-200-16-1.txt),
+[200-run verification 2](evidence/final-stress-200-16-2.txt),
+[200-run verification 3](evidence/final-stress-200-16-3.txt),
+[single-thread control](evidence/final-stress-200-1.txt),
+[8-thread control](evidence/final-stress-200-8.txt), and
+[1000-run verification](evidence/final-stress-1000-16.txt).
+The [final normal run](evidence/final-run.txt) reports 150 vessels, 191,802,923 kg, and
+251 overweight containers. The report format, flag wording, totals, and limits are unchanged.
+Flag examples appear in sorted manifest order, so repeated runs produce
 the same examples.
 
-Evidence from the share-nothing implementation: [200 runs, 16 threads - 1](evidence/after-share-nothing-200-16-1.txt),
-[run 2](evidence/after-share-nothing-200-16-2.txt), [run 3](evidence/after-share-nothing-200-16-3.txt),
-[single-thread control](evidence/after-control-1thread.txt), and
-[8-thread control](evidence/after-8threads.txt). The 1-thread run took 7,092 ms and the 8-thread run took 4,539 ms, showing the fix retains
-parallelism.
-The [invalid-argument check](evidence/step-F06-invalid-args.txt) also confirms the CLI prints a
-clear error and exits with status 1 instead of emitting a Java stack trace.
+The broken baseline is faster in some runs because crashed tasks abandon files and do less
+work; a quicker incomplete answer is not a performance improvement. Timings vary with machine
+and filesystem, so the control runs are evidence only for this environment, not a general
+speed claim. Share-nothing preserves parallel workers and avoids synchronization.
+The [invalid-argument check](evidence/step-F06-invalid-args.txt) confirms the CLI prints a
+clear error and exits with status 1.
 
 ## Design decisions
 
-- Each consignment type is a record permitted by the sealed `ConsignmentType` interface;
-  the parser maps manifest codes to those types, and `ManifestProcessor` uses an exhaustive
-  switch with no `default`. A new permitted type that is not handled makes compilation fail
-  at that switch, instead of falling through silently. The parser also rejects an unregistered
-  manifest code with file and line context. The generator and tests must be updated if sample
-  data should include the new type.
-- The diagnosis identified races in shared totals, the overweight counter, and warning
+- Each consignment type is a record permitted by the sealed `ConsignmentType` interface.
+  Each type owns its limit and `isOverweight` rule. Because that method is abstract, a new
+  permitted type cannot compile until it states its rule. The parser maps manifest codes
+  through `ConsignmentTypes`; because the compiler cannot check that text registry,
+  `ConsignmentTypesTest` guards registration and an unknown code fails with file and line
+  context. The generator must be updated if sample data should include a future type.
+- The diagnosis identified races in shared totals, the overweight counter, and flag
   collection. The tracker considered concurrent collections, but the implementation uses
   share-nothing workers instead: each `ManifestProcessor` builds a private `ManifestTally`,
   then `TallyService` merges completed results in sorted manifest order. This removes
   synchronization and contention while retaining parallel file processing. The merge sums
   duplicate vessel names, counts every overweight row, and deduplicates displayed flag
-  messages exactly as before. It also makes the first five warning examples deterministic.
+  messages exactly as before. It also makes the first five flag examples deterministic.
 - `ManifestReadException` keeps a failed path and its I/O cause; checked
   `TallyIncompleteException` aggregates worker failures. `TallyService` observes every future
   and never returns a partial tally. It reports timeouts explicitly, and try-with-resources
@@ -246,22 +253,20 @@ clear error and exits with status 1 instead of emitting a Java stack trace.
 - Invalid input now fails with context: unknown types, malformed rows, nonpositive weights,
   empty manifest directories, and invalid command arguments do not produce a normal-looking
   tally. Valid sample data retains its original limits, totals, flag text, and report format.
-- This is a deliberate trade-off against strict, plugin-style OCP. Adding a consignment
-  requires changing the sealed permits list, the code registry, and the exhaustive processing
-  switch. The benefit is a compiler-enforced closed set of business rules: missing processing
-  logic is caught during compilation. The registry is not compiler-exhaustive, but a missing
-  registration fails loudly as an unknown type rather than silently dropping a container.
-  A polymorphic rule method would be closer to textbook OCP, but would not provide the
-  exhaustive-switch compile check this lab explicitly asks for. If types later become
-  independently supplied plugins, revisit this trade-off and use an extension-oriented
-  strategy registry instead.
-- The new [Transhipment compile check](evidence/transhipment-switch-compile-error.txt)
-  confirms that adding a permitted type without adding its processing case fails at compile
-  time rather than silently dropping the record.
+- Manifests are decoded as UTF-8. Invalid byte sequences cause an I/O failure, are wrapped in
+  `ManifestReadException`, and fail the run rather than being silently replaced.
+- Bad data and an empty folder are caller errors surfaced as unchecked exceptions; file-read
+  failures and incomplete tallies are checked exceptions the caller must handle. Unexpected
+  exceptions outside the CLI's explicit error list still reach the JVM with a stack trace and
+  a nonzero exit.
+- The [Transhipment compile check](evidence/transhipment-compile-error.txt) confirms that a
+  new permitted type without its required `isOverweight` implementation fails at compile time.
+  The older [switch compile check](evidence/transhipment-switch-compile-error.txt) records the
+  previous implementation and is superseded by the new check.
 
 ## Improvement beyond the brief
 
-The stress harness now compares per-vessel totals and the exact set of warning messages,
+The stress harness now compares per-vessel totals and the exact set of flag messages,
 not only aggregate totals and counts. This catches a bad vessel allocation or incorrect
 container flag even if the grand total and number of flags happen to match. It also checks
 reader counts, reports elapsed time, and exits nonzero on a mismatch. This gives the team a
@@ -269,8 +274,10 @@ more trustworthy regression check before relying on the tally for vessel clearan
 
 ## Tests
 
-Run the test suite with `mvn test` (or build and test with `mvn -q package`). The 11
-JUnit classes contain 37 test cases and use temporary files or small repository fakes:
+Run the test suite with `mvn test` (or build and test with `mvn -q package`). The 12 JUnit
+classes contain 48 passing tests; they use temporary files or small repository fakes.
+The [mutation checks](evidence/mutation-checks.txt) show that boundary and merge tests fail
+when their behavior is deliberately broken:
 
 | Test class | Main coverage |
 | --- | --- |
@@ -278,9 +285,10 @@ JUnit classes contain 37 test cases and use temporary files or small repository 
 | [GenerateCommandTest](src/test/java/com/amalitech/training/dua/cli/GenerateCommandTest.java) | Generation in a chosen directory without deleting unrelated logs. |
 | [ManifestLineParserTest](src/test/java/com/amalitech/training/dua/parser/ManifestLineParserTest.java) | Valid records, malformed fields and weights, and rejection of unregistered `TRANSHIPMENT`. |
 | [FileManifestRepositoryTest](src/test/java/com/amalitech/training/dua/repository/FileManifestRepositoryTest.java) | File ordering, reader closure, and failed opens. |
-| [TallyServiceTest](src/test/java/com/amalitech/training/dua/service/TallyServiceTest.java) | Per-manifest merging, stable warning order, thresholds, empty input, worker errors, and timeouts. |
+| [TallyServiceTest](src/test/java/com/amalitech/training/dua/service/TallyServiceTest.java) | Per-manifest merging, stable flag order, thresholds, empty input, worker errors, and timeouts. |
 | [TallyResultMergeTest](src/test/java/com/amalitech/training/dua/domain/TallyResultMergeTest.java) | Vessel aggregation and duplicate-flag behavior. |
-| [TallyReportTest](src/test/java/com/amalitech/training/dua/report/TallyReportTest.java) | Stable report summary and warning format. |
+| [ConsignmentTypeTest](src/test/java/com/amalitech/training/dua/domain/ConsignmentTypeTest.java) | Per-type at-limit and one-over rule boundaries. |
+| [TallyReportTest](src/test/java/com/amalitech/training/dua/report/TallyReportTest.java) | Stable report summary and flag format. |
 | [ConsignmentTypesTest](src/test/java/com/amalitech/training/dua/domain/ConsignmentTypesTest.java) | Every permitted subtype is registered and unknown transhipment-style codes are rejected. |
 | [ManifestRecordTest](src/test/java/com/amalitech/training/dua/domain/ManifestRecordTest.java) | Record invariants for blank fields and nonpositive weights. |
 | [ExpectedAnswerTest](src/test/java/com/amalitech/training/dua/tools/ExpectedAnswerTest.java) | Expected-answer serialization and legacy-file rejection. |
